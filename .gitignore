@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+*.pyo
+headset_battery_cache.json
+*.lnk

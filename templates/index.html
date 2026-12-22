@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="내 스트림덱" />
+  <title>내 스트림덱</title>
+  <!-- Lucide 벡터 아이콘 CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      background-color: #0e0f12;
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      padding: env(safe-area-inset-top, 16px) env(safe-area-inset-right, 16px) env(safe-area-inset-bottom, 16px) env(safe-area-inset-left, 16px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 상단 정보 영역 (시계 / 날씨 / 시스템 상태) */
+    .top-row {
+      display: flex;
+      gap: 14px;
+      height: 26%;
+      min-height: 140px;
+    }
+
+    .card {
+      background: #181a1f;
+      border: 1px solid #262930;
+      border-radius: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 1) 날짜/시간 카드 */
+    .clock-card {
+      flex: 1.05;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 18px 16px 14px;
+    }
+    .status-badge {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #d1d5db;
+      background: #23252b;
+      border: 1px solid #32353e;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+    .status-dot.offline {
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+    }
+    .refresh-btn {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      background: #23252b;
+      border: 1px solid #32353e;
+      color: #a1a1aa;
+      border-radius: 10px;
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      --accent: 161, 161, 170;
+      transition: background 0.15s ease, transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .refresh-btn:active {
+      background: #32353e;
+      transform: scale(0.9);
+    }
+    .refresh-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+    .date-text {
+      font-size: 18px;
+      color: #a1a1aa;
+      margin-top: 18px;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    .time-text {
+      font-size: 54px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+    .sec-text {
+      font-size: 24px;
+      color: #71717a;
+      font-weight: 700;
+      margin-left: 4px;
+    }
+
+    /* 2) 날씨 카드 (조금 축소) */
+    .weather-card {
+      flex: 0.72;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 12px 10px;
+      gap: 4px;
+    }
+    .weather-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .weather-icon {
+      font-size: 34px;
+      line-height: 1;
+    }
+    .weather-temp {
+      font-size: 32px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .weather-desc {
+      font-size: 13px;
+      color: #a1a1aa;
+      font-weight: 600;
+    }
+    .weather-loc {
+      font-size: 11px;
+      color: #71717a;
+      text-align: center;
+    }
+
+    /* 2.5) 기기 배터리 카드 (아래로 항목 추가하기 쉬운 세로 리스트 구조) */
+    .battery-card {
+      flex: 0.78;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 12px 14px;
+      gap: 8px;
+    }
+    .battery-card-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #71717a;
+      letter-spacing: 0.3px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .battery-card-title svg {
+      width: 13px;
+      height: 13px;
+    }
+    .battery-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .bat-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      --bat-color: #4ade80;
+    }
+    .bat-item.mid { --bat-color: #fbbf24; }
+    .bat-item.low { --bat-color: #f87171; }
+    .bat-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e4e4e7;
+      font-variant-numeric: tabular-nums;
+    }
+    .bat-item-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bat-item-name svg {
+      width: 14px;
+      height: 14px;
+      color: var(--bat-color);
+      flex-shrink: 0;
+    }
+    .bat-item-val {
+      color: var(--bat-color);
+      font-weight: 800;
+    }
+    .bat-bar-bg {
+      width: 100%;
+      height: 6px;
+      background: #27272a;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bat-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--bat-color);
+      transition: width 0.4s ease, background 0.3s ease;
+    }
+    .bat-item.low .bat-bar-bg {
+      box-shadow: 0 0 8px rgba(248, 113, 113, 0.35);
+    }
+    .bat-item.offline {
+      opacity: 0.65;
+    }
+
+    /* 3) 시스템 모니터 카드 (네트워크 추가) */
+    .stats-card {
+      flex: 1.25;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 14px 18px;
+      gap: 8px;
+    }
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .stat-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: #d4d4d8;
+    }
+    .stat-bar-bg {
+      width: 100%;
+      height: 6px;
+      background: #27272a;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .stat-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+    .bar-cpu { background: #3b82f6; }
+    .bar-ram { background: #a855f7; }
+    .bar-gpu { background: #10b981; }
+
+    /* 네트워크 전용 스타일 */
+    .net-container {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 2px;
+    }
+    .net-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #a1a1aa;
+    }
+    .net-title {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: #22d3ee;
+    }
+    .net-title svg {
+      width: 12px;
+      height: 12px;
+    }
+    .net-speeds {
+      color: #e4e4e7;
+    }
+    .net-down { color: #22d3ee; }
+    .net-up { color: #a855f7; margin-left: 6px; }
+    .net-graph-box {
+      width: 100%;
+      height: 24px;
+      background: rgba(34, 211, 238, 0.04);
+      border: 1px solid rgba(34, 211, 238, 0.12);
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+    }
+    .net-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 중단 미디어 플레이어 */
+    .media-card {
+      height: 18%;
+      min-height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      gap: 16px;
+    }
+    .media-info {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+      flex: 1;
+    }
+    .media-thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: 12px;
+      object-fit: cover;
+      background: #23252b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #52525b;
+    }
+    .media-text {
+      min-width: 0;
+    }
+    .media-title {
+      font-size: 18px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+    .media-artist {
+      font-size: 13px;
+      color: #a1a1aa;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .media-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .media-btn {
+      position: relative;
+      overflow: hidden;
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      border: 1px solid #2e313a;
+      background: #23252b;
+      color: #f4f4f5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      --accent: 148, 163, 184;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .media-btn:active {
+      transform: scale(0.92);
+      background: #32353e;
+    }
+    .media-btn.play-main {
+      width: 62px;
+      height: 62px;
+      background: #3b82f6;
+      border-color: #60a5fa;
+      --accent: 96, 165, 250;
+    }
+    .media-btn.play-main:active {
+      background: #2563eb;
+    }
+
+    /* 하단 버튼 그리드 */
+    .grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .deck-btn {
+      position: relative;
+      overflow: hidden;
+      background: #181a1f;
+      border: 1px solid #262930;
+      border-radius: 20px;
+      color: #f4f4f5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      padding: 12px;
+      --accent: 96, 165, 250;
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .deck-btn:active {
+      transform: scale(0.94);
+      background: rgba(var(--accent), 0.14);
+      border-color: rgba(var(--accent), 0.7);
+    }
+    .deck-btn .btn-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #e4e4e7;
+    }
+    .deck-btn svg.lucide {
+      width: 34px;
+      height: 34px;
+      stroke-width: 1.8;
+    }
+    .deck-btn .btn-label {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .deck-btn .btn-sub {
+      font-size: 12px;
+      color: #a1a1aa;
+      max-width: 92%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 음소거 상태 강조 색상 */
+    .deck-btn.muted {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.55);
+      --accent: 248, 113, 113;
+    }
+    .deck-btn.muted .btn-icon {
+      color: #f87171;
+    }
+    .deck-btn.muted .btn-label {
+      color: #fca5a5;
+    }
+
+    /* 버튼별 포인트 아이콘 색상 및 파동 컬러 변수 */
+    .color-blue { --accent: 96, 165, 250; }
+    .color-blue .btn-icon { color: #60a5fa; }
+    .color-purple { --accent: 192, 132, 252; }
+    .color-purple .btn-icon { color: #c084fc; }
+    .color-green { --accent: 74, 222, 128; }
+    .color-green .btn-icon { color: #4ade80; }
+    .color-amber { --accent: 251, 191, 36; }
+    .color-amber .btn-icon { color: #fbbf24; }
+    .color-indigo { --accent: 129, 140, 248; }
+    .color-indigo .btn-icon { color: #818cf8; }
+    .color-red { --accent: 248, 113, 113; }
+    .color-red .btn-icon { color: #f87171; }
+    .color-cyan { --accent: 34, 211, 238; }
+    .color-cyan .btn-icon { color: #22d3ee; }
+
+    /* 버튼 클릭 내부 파동(리플) */
+    .btn-ripple {
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0);
+      background: radial-gradient(circle, rgba(var(--ripple-rgb, var(--accent)), 0.55) 0%, rgba(var(--ripple-rgb, var(--accent)), 0.18) 55%, rgba(var(--ripple-rgb, var(--accent)), 0) 75%);
+      animation: btnRippleExpand 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      z-index: 0;
+    }
+    .deck-btn > :not(.btn-ripple),
+    .media-btn > :not(.btn-ripple) {
+      position: relative;
+      z-index: 1;
+    }
+    @keyframes btnRippleExpand {
+      0% {
+        transform: translate(-50%, -50%) scale(0);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 0;
+      }
+    }
+
+    /* 버튼 바깥쪽 울림 링(쇼크웨이브) */
+    .shockwave-ring {
+      position: fixed;
+      pointer-events: none;
+      z-index: 50;
+      border: 2px solid rgba(var(--ring-rgb, 96, 165, 250), 0.9);
+      box-shadow: 0 0 22px rgba(var(--ring-rgb, 96, 165, 250), 0.6), inset 0 0 14px rgba(var(--ring-rgb, 96, 165, 250), 0.25);
+      transform-origin: center;
+      animation: shockwaveExpand 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes shockwaveExpand {
+      0% {
+        transform: scale(1);
+        opacity: 0.95;
+      }
+      100% {
+        transform: scale(1.18, 1.24);
+        opacity: 0;
+      }
+    }
+
+    /* 버튼 눌림/울림 애니메이션 */
+    .btn-pulse {
+      animation: btnPulseAnim 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes btnPulseAnim {
+      0% {
+        transform: scale(0.93);
+        box-shadow: 0 0 0 0 rgba(var(--accent), 0.65), 0 0 20px rgba(var(--accent), 0.45);
+        border-color: rgba(var(--accent), 0.95);
+      }
+      55% {
+        transform: scale(1.03);
+        box-shadow: 0 0 0 10px rgba(var(--accent), 0), 0 0 26px rgba(var(--accent), 0.3);
+        border-color: rgba(var(--accent), 0.7);
+      }
+      100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(var(--accent), 0);
+      }
+    }
+
+    /* 오류 시 붉은 울림 */
+    .btn-error-pulse {
+      animation: btnErrorAnim 0.4s ease;
+    }
+    @keyframes btnErrorAnim {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-4px); border-color: rgba(239, 68, 68, 0.95); box-shadow: 0 0 18px rgba(239, 68, 68, 0.55); }
+      55% { transform: translateX(4px); border-color: rgba(239, 68, 68, 0.8); }
+      80% { transform: translateX(-2px); }
+    }
+
+    /* 연결 끊김 1분 후 절전(검은 화면) 오버레이 */
+    .sleep-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 9999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+    }
+    .sleep-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 연결 끊김 1분 후 검은 화면 -->
+  <div class="sleep-overlay" id="sleepOverlay"></div>
+
+  <!-- 상단 영역 -->
+  <div class="top-row">
+    <!-- 날짜 / 시간 (새로고침 버튼 적용) -->
+    <div class="card clock-card">
+      <div class="status-badge">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">연결됨</span>
+      </div>
+      <button class="refresh-btn" onclick="location.reload()" title="새로고침">
+        <i data-lucide="rotate-cw"></i>
+      </button>
+      <div class="date-text" id="dateText">----년 --월 --일 (-)</div>
+      <div class="time-text">
+        <span id="timeMain">--:--</span><span class="sec-text" id="timeSec">--</span>
+      </div>
+    </div>
+
+    <!-- 날씨 -->
+    <div class="card weather-card">
+      <div class="weather-top">
+        <span class="weather-icon" id="weatherIcon">⛅</span>
+        <span class="weather-temp" id="weatherTemp">--°</span>
+      </div>
+      <div class="weather-desc" id="weatherDesc">불러오는 중...</div>
+      <div class="weather-loc" id="weatherLoc">대구 북구 · 습도 --%</div>
+    </div>
+
+    <!-- 기기 배터리 -->
+    <div class="card battery-card">
+      <div class="battery-card-title">
+        <i data-lucide="battery-charging"></i>
+        <span>배터리</span>
+      </div>
+      <div class="battery-list" id="batteryList">
+        <div class="bat-item" id="mouseBatBadge" title="로지텍 지슈라1 배터리 (G HUB)">
+          <div class="bat-item-header">
+            <span class="bat-item-name"><i data-lucide="mouse"></i> 지슈라1</span>
+            <span class="bat-item-val" id="mouseBatVal">--%</span>
+          </div>
+          <div class="bat-bar-bg"><div class="bat-bar-fill" id="mouseBatFill"></div></div>
+        </div>
+        <div class="bat-item offline" id="headsetBatBadge" title="SteelSeries Arctis Nova 5X 배터리">
+          <div class="bat-item-header">
+            <span class="bat-item-name"><i data-lucide="headphones"></i> 노바 5X</span>
+            <span class="bat-item-val" id="headsetBatVal">--%</span>
+          </div>
+          <div class="bat-bar-bg"><div class="bat-bar-fill" id="headsetBatFill"></div></div>
+        </div>
+        <!-- 이후 다른 기기 배터리는 이 아래에 .bat-item으로 추가 -->
+      </div>
+    </div>
+
+    <!-- 시스템 및 네트워크 모니터 -->
+    <div class="card stats-card">
+      <div class="stat-item">
+        <div class="stat-header"><span>CPU</span><span id="cpuVal">0%</span></div>
+        <div class="stat-bar-bg"><div class="stat-bar-fill bar-cpu" id="cpuBar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-header"><span>RAM</span><span id="ramVal">0%</span></div>
+        <div class="stat-bar-bg"><div class="stat-bar-fill bar-ram" id="ramBar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-item" id="gpuWrap">
+        <div class="stat-header"><span>GPU</span><span id="gpuVal">--%</span></div>
+        <div class="stat-bar-bg"><div class="stat-bar-fill bar-gpu" id="gpuBar" style="width:0%"></div></div>
+      </div>
+      <!-- 네트워크 그래프 영역 -->
+      <div class="net-container">
+        <div class="net-info">
+          <span class="net-title"><i data-lucide="activity"></i> 네트워크 (NET)</span>
+          <span class="net-speeds">
+            <span class="net-down">↓ <span id="netDown">0.0</span> MB/s</span>
+            <span class="net-up">↑ <span id="netUp">0.0</span> MB/s</span>
+          </span>
+        </div>
+        <div class="net-graph-box">
+          <canvas id="netCanvas" class="net-canvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 미디어 플레이어 -->
+  <div class="card media-card">
+    <div class="media-info">
+      <div class="media-thumb" id="mediaThumbWrap">
+        <i data-lucide="music"></i>
+      </div>
+      <div class="media-text">
+        <div class="media-title" id="mediaTitle">재생 중인 미디어 없음</div>
+        <div class="media-artist" id="mediaArtist"></div>
+      </div>
+    </div>
+    <div class="media-controls">
+      <button class="media-btn" onclick="doAction('media_prev')">
+        <i data-lucide="skip-back"></i>
+      </button>
+      <button class="media-btn play-main" onclick="doAction('media_play_pause')" id="playPauseBtn">
+        <i data-lucide="play" id="playPauseIcon"></i>
+      </button>
+      <button class="media-btn" onclick="doAction('media_next')">
+        <i data-lucide="skip-forward"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- 메인 버튼 그리드 (3x3) -->
+  <div class="grid">
+    <button class="deck-btn color-green" id="micBtn" onclick="doAction('mic_mute')">
+      <span class="btn-icon" id="micIconWrap"><i data-lucide="mic"></i></span>
+      <span class="btn-label" id="micLabel">마이크 ON</span>
+    </button>
+
+    <button class="deck-btn color-blue" id="volBtn" onclick="doAction('vol_mute')">
+      <span class="btn-icon" id="volIconWrap"><i data-lucide="volume-2"></i></span>
+      <span class="btn-label" id="volLabel">스피커 ON</span>
+    </button>
+
+    <button class="deck-btn color-purple" onclick="doAction('audio_output')">
+      <span class="btn-icon"><i data-lucide="headphones"></i></span>
+      <span class="btn-label">오디오 출력 변경</span>
+      <span class="btn-sub" id="audioDevice">불러오는 중...</span>
+    </button>
+
+    <button class="deck-btn color-amber" onclick="doAction('open_notepad')">
+      <span class="btn-icon"><i data-lucide="file-text"></i></span>
+      <span class="btn-label">메모장</span>
+    </button>
+
+    <button class="deck-btn color-cyan" onclick="doAction('open_calc')">
+      <span class="btn-icon"><i data-lucide="calculator"></i></span>
+      <span class="btn-label">계산기</span>
+    </button>
+
+    <button class="deck-btn color-blue" onclick="doAction('screenshot')">
+      <span class="btn-icon"><i data-lucide="camera"></i></span>
+      <span class="btn-label">스크린샷</span>
+    </button>
+
+    <button class="deck-btn color-indigo" onclick="doAction('open_discord')">
+      <span class="btn-icon"><i data-lucide="message-square"></i></span>
+      <span class="btn-label">디스코드</span>
+    </button>
+
+    <button class="deck-btn color-amber" onclick="doAction('open_kakao')">
+      <span class="btn-icon"><i data-lucide="message-circle"></i></span>
+      <span class="btn-label">카카오톡</span>
+    </button>
+
+    <button class="deck-btn color-red" onclick="doAction('open_youtube')">
+      <span class="btn-icon">
+        <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true">
+          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+        </svg>
+      </span>
+      <span class="btn-label">유튜브</span>
+    </button>
+  </div>
+
+  <script>
+    // 초기 아이콘 렌더링
+    lucide.createIcons();
+
+    let lastMicMuted = null;
+    let lastSpkMuted = null;
+    let lastIsPlaying = null;
+    let lastThumbSrc = null;
+    let disconnectTimer = null;
+
+    // 네트워크 캔버스 그래프 설정
+    const canvas = document.getElementById("netCanvas");
+    const ctx = canvas.getContext("2d");
+    const netData = Array(30).fill(0); // 최근 30초 기록
+
+function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = canvas.parentElement.clientWidth * dpr;
+      canvas.height = canvas.parentElement.clientHeight * dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); // 스케일 누적 방지
+      ctx.scale(dpr, dpr);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function drawNetGraph(newValue) {
+      netData.push(newValue);
+      if (netData.length > 30) netData.shift();
+
+      const w = canvas.width / window.devicePixelRatio;
+      const h = canvas.height / window.devicePixelRatio;
+      ctx.clearRect(0, 0, w, h);
+
+      const maxVal = Math.max(...netData, 1.0);
+      const points = netData.length;
+      const stepX = w / (points - 1);
+
+      // 그라데이션 선 영역
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let i = 0; i < points; i++) {
+        const x = i * stepX;
+        const y = h - (netData[i] / maxVal) * (h - 4) - 2;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+
+      const gradFill = ctx.createLinearGradient(0, 0, 0, h);
+      gradFill.addColorStop(0, "rgba(34, 211, 238, 0.25)");
+      gradFill.addColorStop(1, "rgba(34, 211, 238, 0.0)");
+      ctx.fillStyle = gradFill;
+      ctx.fill();
+
+      // 위쪽 실선
+      ctx.beginPath();
+      for (let i = 0; i < points; i++) {
+        const x = i * stepX;
+        const y = h - (netData[i] / maxVal) * (h - 4) - 2;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    // 시계 업데이트
+    function updateClock() {
+      const now = new Date();
+      const days = ["일", "월", "화", "수", "목", "금", "토"];
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      const day = days[now.getDay()];
+      document.getElementById("dateText").textContent = `${y}년 ${m}월 ${d}일 (${day})`;
+
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+      document.getElementById("timeMain").textContent = `${hh}:${mm}`;
+      document.getElementById("timeSec").textContent = ss;
+    }
+    setInterval(updateClock, 500);
+    updateClock();
+
+    // 음소거 UI 업데이트
+    function updateMicUI(muted) {
+      if (muted === null || muted === lastMicMuted) return;
+      lastMicMuted = muted;
+      const btn = document.getElementById("micBtn");
+      const wrap = document.getElementById("micIconWrap");
+      const label = document.getElementById("micLabel");
+      btn.classList.toggle("muted", muted);
+      wrap.innerHTML = `<i data-lucide="${muted ? 'mic-off' : 'mic'}"></i>`;
+      label.textContent = muted ? "마이크 OFF" : "마이크 ON";
+      lucide.createIcons();
+    }
+
+    function updateSpkUI(muted) {
+      if (muted === null || muted === lastSpkMuted) return;
+      lastSpkMuted = muted;
+      const btn = document.getElementById("volBtn");
+      const wrap = document.getElementById("volIconWrap");
+      const label = document.getElementById("volLabel");
+      btn.classList.toggle("muted", muted);
+      wrap.innerHTML = `<i data-lucide="${muted ? 'volume-x' : 'volume-2'}"></i>`;
+      label.textContent = muted ? "스피커 OFF" : "스피커 ON";
+      lucide.createIcons();
+    }
+
+    // 버튼 파동/주변 울림 효과
+    function triggerButtonWave(btn, clientX, clientY) {
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const computed = getComputedStyle(btn);
+      const accentRgb = (computed.getPropertyValue("--accent") || "96, 165, 250").trim();
+      const radius = computed.borderRadius || "20px";
+
+      // 1) 모바일/태블릿 진동 피드백 (지원 기기만)
+      try {
+        if (navigator.vibrate) navigator.vibrate(25);
+      } catch (_) {}
+
+      // 2) 버튼 내부 파동 (클릭 위치 기준)
+      const ripple = document.createElement("span");
+      ripple.className = "btn-ripple";
+      const size = Math.max(rect.width, rect.height) * 2.2;
+      const rx = typeof clientX === "number" ? clientX - rect.left : rect.width / 2;
+      const ry = typeof clientY === "number" ? clientY - rect.top : rect.height / 2;
+      ripple.style.width = `${size}px`;
+      ripple.style.height = `${size}px`;
+      ripple.style.left = `${rx}px`;
+      ripple.style.top = `${ry}px`;
+      ripple.style.setProperty("--ripple-rgb", accentRgb);
+      btn.appendChild(ripple);
+      ripple.addEventListener("animationend", () => ripple.remove(), { once: true });
+
+      // 3) 버튼 자체 바운스 & 글로우 펄스
+      btn.classList.remove("btn-pulse");
+      void btn.offsetWidth; // 리플로우로 재실행 보장
+      btn.classList.add("btn-pulse");
+
+      // 4) 버튼 바깥쪽 주변으로 퍼지는 울림 링(쇼크웨이브)
+      const ring = document.createElement("div");
+      ring.className = "shockwave-ring";
+      ring.style.left = `${rect.left}px`;
+      ring.style.top = `${rect.top}px`;
+      ring.style.width = `${rect.width}px`;
+      ring.style.height = `${rect.height}px`;
+      ring.style.borderRadius = radius;
+      ring.style.setProperty("--ring-rgb", accentRgb);
+      document.body.appendChild(ring);
+      ring.addEventListener("animationend", () => ring.remove(), { once: true });
+    }
+
+    // 모든 버튼에 즉각적인 터치/클릭 울림 연결
+    document.addEventListener("pointerdown", (e) => {
+      const btn = e.target.closest(".deck-btn, .media-btn, .refresh-btn");
+      if (!btn) return;
+      triggerButtonWave(btn, e.clientX, e.clientY);
+    });
+
+    // 버튼 액션 요청
+    async function doAction(action) {
+      const activeBtn = document.activeElement?.closest?.(".deck-btn, .media-btn") || null;
+      try {
+        const res = await fetch(`/api/action/${action}`, { method: "POST" });
+        const data = await res.json();
+        if (!res.ok || data.ok === false) {
+          if (activeBtn) {
+            activeBtn.classList.remove("btn-error-pulse");
+            void activeBtn.offsetWidth;
+            activeBtn.classList.add("btn-error-pulse");
+          }
+          return;
+        }
+        if (action === "mic_mute" && typeof data.muted === "boolean") {
+          updateMicUI(data.muted);
+        } else if (action === "vol_mute" && typeof data.muted === "boolean") {
+          updateSpkUI(data.muted);
+        } else if (action === "audio_output" && data.device) {
+          document.getElementById("audioDevice").textContent = data.device;
+        }
+      } catch (e) {
+        console.error(e);
+        if (activeBtn) {
+          activeBtn.classList.remove("btn-error-pulse");
+          void activeBtn.offsetWidth;
+          activeBtn.classList.add("btn-error-pulse");
+        }
+      }
+    }
+
+    // 상태 주기적 조회 (1초마다)
+    async function fetchStats() {
+      try {
+        const res = await fetch(`/api/stats?t=${Date.now()}`);
+        const d = await res.json();
+
+        if (disconnectTimer) {
+          clearTimeout(disconnectTimer);
+          disconnectTimer = null;
+        }
+        document.getElementById("sleepOverlay").classList.remove("active");
+
+        document.getElementById("statusDot").classList.remove("offline");
+        document.getElementById("statusText").textContent = "연결됨";
+
+        // CPU / RAM / GPU
+        document.getElementById("cpuVal").textContent = `${d.cpu}%`;
+        document.getElementById("cpuBar").style.width = `${d.cpu}%`;
+        document.getElementById("ramVal").textContent = `${d.ram}%`;
+        document.getElementById("ramBar").style.width = `${d.ram}%`;
+
+        if (d.gpu !== null && d.gpu !== undefined) {
+          document.getElementById("gpuWrap").style.opacity = "1";
+          document.getElementById("gpuVal").textContent = `${d.gpu}%`;
+          document.getElementById("gpuBar").style.width = `${d.gpu}%`;
+        } else {
+          document.getElementById("gpuVal").textContent = "N/A";
+          document.getElementById("gpuBar").style.width = "0%";
+        }
+
+        // 네트워크 데이터 & 그래프 드로잉
+        const down = d.net_down !== undefined ? d.net_down : 0.0;
+        const up = d.net_up !== undefined ? d.net_up : 0.0;
+        document.getElementById("netDown").textContent = down.toFixed(1);
+        document.getElementById("netUp").textContent = up.toFixed(1);
+        drawNetGraph(down + up);
+
+        // 날씨
+        if (d.weather) {
+          document.getElementById("weatherIcon").textContent = d.weather.icon;
+          document.getElementById("weatherTemp").textContent = `${d.weather.temp}°`;
+          document.getElementById("weatherDesc").textContent = d.weather.desc;
+          document.getElementById("weatherLoc").textContent = `${d.weather.location} · 습도 ${d.weather.humidity}%`;
+        }
+
+        // 오디오 기기명 & 음소거 상태
+        if (d.audio_device) {
+          document.getElementById("audioDevice").textContent = d.audio_device;
+        }
+        updateMicUI(d.mic_muted);
+        updateSpkUI(d.speaker_muted);
+
+        // 지슈라1 배터리 상태
+        if (d.mouse_battery) {
+          const pct = d.mouse_battery.percentage;
+          const badge = document.getElementById("mouseBatBadge");
+          const fill = document.getElementById("mouseBatFill");
+          const val = document.getElementById("mouseBatVal");
+          badge.classList.remove("mid", "low");
+          if (typeof pct === "number") {
+            const clamped = Math.max(0, Math.min(100, pct));
+            val.textContent = `${clamped}%`;
+            fill.style.width = `${clamped}%`;
+            if (clamped <= 20) badge.classList.add("low");
+            else if (clamped <= 50) badge.classList.add("mid");
+          } else {
+            val.textContent = "--%";
+            fill.style.width = "0%";
+          }
+        }
+
+        // 아크틱스 노바 5X 배터리 상태
+        if (d.headset_battery) {
+          const pct = d.headset_battery.percentage;
+          const online = Boolean(d.headset_battery.online);
+          const badge = document.getElementById("headsetBatBadge");
+          const fill = document.getElementById("headsetBatFill");
+          const val = document.getElementById("headsetBatVal");
+          badge.classList.remove("mid", "low", "offline");
+          if (!online) badge.classList.add("offline");
+          if (typeof pct === "number") {
+            const clamped = Math.max(0, Math.min(100, pct));
+            val.textContent = online ? `${clamped}%` : `${clamped}%`;
+            fill.style.width = `${clamped}%`;
+            if (clamped <= 20) badge.classList.add("low");
+            else if (clamped <= 50) badge.classList.add("mid");
+            badge.title = online
+              ? `SteelSeries Arctis Nova 5X (연결됨)`
+              : `SteelSeries Arctis Nova 5X (꺼짐 · 마지막 잔량 ${clamped}%)`;
+          } else {
+            val.textContent = "OFF";
+            fill.style.width = "0%";
+            badge.title = "SteelSeries Arctis Nova 5X (꺼짐 · 기록 없음)";
+          }
+        }
+
+        // 미디어 정보
+        if (d.media) {
+          document.getElementById("mediaTitle").textContent = d.media.title || "재생 중인 미디어 없음";
+          document.getElementById("mediaArtist").textContent = d.media.artist || "";
+
+          if (d.media.is_playing !== lastIsPlaying) {
+            lastIsPlaying = d.media.is_playing;
+            const playBtn = document.getElementById("playPauseBtn");
+            playBtn.innerHTML = `<i data-lucide="${lastIsPlaying ? 'pause' : 'play'}"></i>`;
+            lucide.createIcons();
+          }
+
+          if (d.media.thumbnail !== lastThumbSrc) {
+            lastThumbSrc = d.media.thumbnail;
+            const thumbWrap = document.getElementById("mediaThumbWrap");
+            if (lastThumbSrc) {
+              thumbWrap.innerHTML = `<img src="${lastThumbSrc}" class="media-thumb" alt="thumb" />`;
+            } else {
+              thumbWrap.innerHTML = `<i data-lucide="music"></i>`;
+              lucide.createIcons();
+            }
+          }
+        }
+      } catch (e) {
+        document.getElementById("statusDot").classList.add("offline");
+        document.getElementById("statusText").textContent = "연결 끊김";
+
+        if (!disconnectTimer) {
+          disconnectTimer = setTimeout(() => {
+            document.getElementById("sleepOverlay").classList.add("active");
+          }, 60000);
+        }
+      }
+    }
+
+    setInterval(fetchStats, 1000);
+    fetchStats();
+  </script>
+</body>
+</html>
