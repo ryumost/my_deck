@@ -13,6 +13,7 @@ import tempfile
 import shutil
 import sqlite3
 import ctypes
+import faulthandler
 from ctypes import cast, POINTER, wintypes
 
 import psutil
@@ -53,6 +54,17 @@ app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"))
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 SOUND_VOLUME_VIEW_PATH = os.path.join(BASE_DIR, "SoundVolumeView.exe")
 HEADSET_CACHE_PATH = os.path.join(BASE_DIR, "headset_battery_cache.json")
+CRASH_LOG_PATH = os.path.join(BASE_DIR, "crash.log")
+
+# 네이티브 크래시(0xc0000005 등) 발생 시 정확한 스택트레이스 기록
+try:
+    _crash_log_file = open(CRASH_LOG_PATH, "a", encoding="utf-8")
+    faulthandler.enable(_crash_log_file)
+except Exception:
+    pass
+
+# 오디오 COM / 장치 전환 동시 접근 방지용 락
+_audio_lock = threading.Lock()
 
 # 전역 상태 캐시
 state = {
@@ -230,58 +242,60 @@ def _create_volume_interface(enumerator, data_flow):
 
 def _toggle_endpoint_mute(data_flow):
     """스피커(eRender) 또는 마이크(eCapture) 음소거 토글"""
-    try:
-        CoInitialize()
-        enumerator = AudioUtilities.GetDeviceEnumerator()
-        volume = _create_volume_interface(enumerator, data_flow)
-        if volume is None:
+    with _audio_lock:
+        try:
+            CoInitialize()
+            enumerator = AudioUtilities.GetDeviceEnumerator()
+            volume = _create_volume_interface(enumerator, data_flow)
+            if volume is None:
+                return None
+            new_mute = not bool(volume.GetMute())
+            volume.SetMute(1 if new_mute else 0, None)
+            return new_mute
+        except Exception as e:
+            print("음소거 토글 실패:", e)
             return None
-        new_mute = not bool(volume.GetMute())
-        volume.SetMute(1 if new_mute else 0, None)
-        return new_mute
-    except Exception as e:
-        print("음소거 토글 실패:", e)
-        return None
 
 
 def _switch_audio_output():
     """버튼 클릭 시 장치 목록을 최신화하고 다음 출력 장치로 전환"""
-    try:
-        outputs, def_id, def_name = _load_audio_outputs_via_svv()
-        if outputs:
-            state["audio_outputs"] = outputs
-            if def_id:
-                state["audio_device_id"] = def_id
-                state["audio_device"] = def_name
+    with _audio_lock:
+        try:
+            outputs, def_id, def_name = _load_audio_outputs_via_svv()
+            if outputs:
+                state["audio_outputs"] = outputs
+                if def_id:
+                    state["audio_device_id"] = def_id
+                    state["audio_device"] = def_name
 
-        active_outputs = state["audio_outputs"]
-        if not active_outputs:
+            active_outputs = state["audio_outputs"]
+            if not active_outputs:
+                return state["audio_device"]
+
+            cur_id = state["audio_device_id"]
+            cur_idx = 0
+            for i, (did, _) in enumerate(active_outputs):
+                if did == cur_id or (cur_id and cur_id in did):
+                    cur_idx = i
+                    break
+
+            next_idx = (cur_idx + 1) % len(active_outputs)
+            next_id, next_name = active_outputs[next_idx]
+
+            if os.path.exists(SOUND_VOLUME_VIEW_PATH):
+                subprocess.run(
+                    [SOUND_VOLUME_VIEW_PATH, "/SetDefault", next_id, "all"],
+                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                )
+                state["audio_device_id"] = next_id
+                state["audio_device"] = next_name
+            else:
+                print("SoundVolumeView.exe를 찾을 수 없습니다:", SOUND_VOLUME_VIEW_PATH)
+
             return state["audio_device"]
-
-        cur_id = state["audio_device_id"]
-        cur_idx = 0
-        for i, (did, _) in enumerate(active_outputs):
-            if did == cur_id or (cur_id and cur_id in did):
-                cur_idx = i
-                break
-
-        next_idx = (cur_idx + 1) % len(active_outputs)
-        next_id, next_name = active_outputs[next_idx]
-
-        if os.path.exists(SOUND_VOLUME_VIEW_PATH):
-            subprocess.run(
-                [SOUND_VOLUME_VIEW_PATH, "/SetDefault", next_id, "all"],
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-            )
-            state["audio_device_id"] = next_id
-            state["audio_device"] = next_name
-        else:
-            print("SoundVolumeView.exe를 찾을 수 없습니다:", SOUND_VOLUME_VIEW_PATH)
-
-        return state["audio_device"]
-    except Exception as e:
-        print("오디오 출력 변경 실패:", e)
-        return state["audio_device"]
+        except Exception as e:
+            print("오디오 출력 변경 실패:", e)
+            return state["audio_device"]
 
 
 def get_weather():
@@ -410,19 +424,8 @@ def _gpu_sync_loop():
         time.sleep(2.0)
 
 
-def _get_default_endpoint_id(enumerator, data_flow):
-    """기본 오디오 장치의 COM 엔드포인트 ID 조회 (초경량)"""
-    try:
-        endpoint = enumerator.GetDefaultAudioEndpoint(
-            data_flow.value, ERole.eConsole.value
-        )
-        return endpoint.GetId()
-    except Exception:
-        return None
-
-
 def _audio_sync_loop():
-    """오디오 상태 전담 스레드: COM으로 1초마다 기본 장치 변경을 감지하고 변경 시에만 이름 갱신"""
+    """오디오 상태 전담 스레드: COM 안정성 확보 (GetId 반복 호출 제거 + 5초마다 SoundVolumeView로 장치 변경 감지)"""
     outputs, def_id, def_name = _load_audio_outputs_via_svv()
     state["audio_outputs"] = outputs
     if def_id:
@@ -434,43 +437,36 @@ def _audio_sync_loop():
     mic_vol = _create_volume_interface(enumerator, EDataFlow.eCapture)
     spk_vol = _create_volume_interface(enumerator, EDataFlow.eRender)
     last_dev_id = state["audio_device_id"]
-    last_spk_ep_id = _get_default_endpoint_id(enumerator, EDataFlow.eRender)
-    last_mic_ep_id = _get_default_endpoint_id(enumerator, EDataFlow.eCapture)
+    last_svv_check = time.time()
 
     while True:
         try:
-            cur_spk_ep_id = _get_default_endpoint_id(enumerator, EDataFlow.eRender)
-            cur_mic_ep_id = _get_default_endpoint_id(enumerator, EDataFlow.eCapture)
-
-            # 외부에서 기본 출력 장치가 바뀐 경우 (헤드셋/블루투스 연결 등)
-            if cur_spk_ep_id and cur_spk_ep_id != last_spk_ep_id:
-                last_spk_ep_id = cur_spk_ep_id
+            now = time.time()
+            # 5초마다 SoundVolumeView로 기본 출력 장치 변경 확인 (comtypes GetId 크래시 방지)
+            if now - last_svv_check >= 5.0:
+                last_svv_check = now
                 outputs, def_id, def_name = _load_audio_outputs_via_svv()
-                if outputs:
-                    state["audio_outputs"] = outputs
-                if def_id:
-                    state["audio_device_id"] = def_id
-                    state["audio_device"] = def_name
-                    last_dev_id = def_id
-                spk_vol = _create_volume_interface(enumerator, EDataFlow.eRender)
-            elif state["audio_device_id"] != last_dev_id:
-                # 프로그램 버튼으로 출력 장치를 전환한 경우
-                last_dev_id = state["audio_device_id"]
-                last_spk_ep_id = cur_spk_ep_id
-                spk_vol = _create_volume_interface(enumerator, EDataFlow.eRender)
+                with _audio_lock:
+                    if outputs:
+                        state["audio_outputs"] = outputs
+                    if def_id and def_id != state["audio_device_id"]:
+                        state["audio_device_id"] = def_id
+                        state["audio_device"] = def_name
 
-            # 기본 마이크 장치가 바뀐 경우 (헤드셋 마이크 자동 전환 등)
-            if cur_mic_ep_id and cur_mic_ep_id != last_mic_ep_id:
-                last_mic_ep_id = cur_mic_ep_id
-                mic_vol = _create_volume_interface(enumerator, EDataFlow.eCapture)
+            with _audio_lock:
+                if state["audio_device_id"] != last_dev_id:
+                    last_dev_id = state["audio_device_id"]
+                    spk_vol = _create_volume_interface(enumerator, EDataFlow.eRender)
+                    mic_vol = _create_volume_interface(enumerator, EDataFlow.eCapture)
 
-            if mic_vol is not None:
-                state["mic_muted"] = bool(mic_vol.GetMute())
-            if spk_vol is not None:
-                state["speaker_muted"] = bool(spk_vol.GetMute())
+                if mic_vol is not None:
+                    state["mic_muted"] = bool(mic_vol.GetMute())
+                if spk_vol is not None:
+                    state["speaker_muted"] = bool(spk_vol.GetMute())
         except Exception:
-            mic_vol = _create_volume_interface(enumerator, EDataFlow.eCapture)
-            spk_vol = _create_volume_interface(enumerator, EDataFlow.eRender)
+            with _audio_lock:
+                mic_vol = _create_volume_interface(enumerator, EDataFlow.eCapture)
+                spk_vol = _create_volume_interface(enumerator, EDataFlow.eRender)
         time.sleep(1.0)
 
 
