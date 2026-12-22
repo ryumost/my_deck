@@ -14,13 +14,11 @@ import shutil
 import sqlite3
 import ctypes
 import faulthandler
-from ctypes import cast, POINTER, wintypes
+from ctypes import wintypes
 
 import psutil
 import pyautogui
 from flask import Flask, jsonify, render_template
-from comtypes import CoInitialize, CLSCTX_ALL
-from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume, EDataFlow, ERole
 
 try:
     import pystray
@@ -160,11 +158,11 @@ def _bring_window_to_front(keywords):
     return True
 
 
-def _load_audio_outputs_via_svv():
-    """SoundVolumeView.exe로 활성 출력 장치 목록과 실제 장치 이름(Device Name)을 조회"""
+def _load_audio_state_via_svv():
+    """SoundVolumeView.exe로 활성 출력 장치 목록, 기본 장치, 스피커/마이크 음소거 상태 조회 (COM/comtypes 미사용)"""
     if not os.path.exists(SOUND_VOLUME_VIEW_PATH):
         print("SoundVolumeView.exe를 찾을 수 없습니다:", SOUND_VOLUME_VIEW_PATH)
-        return [], None, None
+        return [], None, None, None, None
 
     tmp_json = os.path.join(tempfile.gettempdir(), "my_deck_audio_devices.json")
     try:
@@ -174,7 +172,7 @@ def _load_audio_outputs_via_svv():
             timeout=5,
         )
         if not os.path.exists(tmp_json):
-            return [], None, None
+            return [], None, None, None, None
 
         items = None
         for enc in ("utf-16", "utf-8-sig", "cp949"):
@@ -186,38 +184,51 @@ def _load_audio_outputs_via_svv():
                 continue
 
         if not items:
-            return [], None, None
+            return [], None, None, None, None
 
         outputs = []
         default_id = None
         default_name = None
+        speaker_muted = None
+        mic_muted = None
 
         for item in items:
-            if item.get("Type") == "Device" and item.get("Direction") == "Render":
-                dev_state = str(item.get("Device State", "")).lower()
-                if dev_state in ("active", ""):
-                    short_name = (item.get("Name") or "").strip()
-                    dev_name = (item.get("Device Name") or "").strip()
-                    cmd_id = item.get("Command-Line Friendly ID") or item.get("Item ID")
+            if item.get("Type") != "Device":
+                continue
+            dev_state = str(item.get("Device State", "")).lower()
+            if dev_state not in ("active", ""):
+                continue
 
-                    if short_name and dev_name and dev_name.lower() not in short_name.lower():
-                        display_name = f"{short_name} ({dev_name})"
-                    else:
-                        display_name = dev_name or short_name
+            direction = item.get("Direction")
+            default_role = str(item.get("Default", "")).lower()
+            is_muted = str(item.get("Muted", "")).lower() == "yes"
 
-                    if display_name and cmd_id:
-                        outputs.append((cmd_id, display_name))
-                        if str(item.get("Default", "")).lower() == "render":
-                            default_id = cmd_id
-                            default_name = display_name
+            if direction == "Render":
+                short_name = (item.get("Name") or "").strip()
+                dev_name = (item.get("Device Name") or "").strip()
+                cmd_id = item.get("Command-Line Friendly ID") or item.get("Item ID")
+
+                if short_name and dev_name and dev_name.lower() not in short_name.lower():
+                    display_name = f"{short_name} ({dev_name})"
+                else:
+                    display_name = dev_name or short_name
+
+                if display_name and cmd_id:
+                    outputs.append((cmd_id, display_name))
+                    if default_role == "render":
+                        default_id = cmd_id
+                        default_name = display_name
+                        speaker_muted = is_muted
+            elif direction == "Capture" and default_role == "capture":
+                mic_muted = is_muted
 
         if not default_id and outputs:
             default_id, default_name = outputs[0]
 
-        return outputs, default_id, default_name
+        return outputs, default_id, default_name, speaker_muted, mic_muted
     except Exception as e:
         print("SoundVolumeView 장치 목록 조회 실패:", e)
-        return [], None, None
+        return [], None, None, None, None
     finally:
         try:
             if os.path.exists(tmp_json):
@@ -226,32 +237,31 @@ def _load_audio_outputs_via_svv():
             pass
 
 
-def _create_volume_interface(enumerator, data_flow):
-    """기본 장치의 IAudioEndpointVolume 인터페이스 생성"""
-    try:
-        endpoint = enumerator.GetDefaultAudioEndpoint(
-            data_flow.value, ERole.eConsole.value
-        )
-        interface = endpoint.Activate(
-            IAudioEndpointVolume._iid_, CLSCTX_ALL, None
-        )
-        return cast(interface, POINTER(IAudioEndpointVolume))
-    except Exception:
-        return None
-
-
-def _toggle_endpoint_mute(data_flow):
-    """스피커(eRender) 또는 마이크(eCapture) 음소거 토글"""
+def _toggle_endpoint_mute(target_alias):
+    """SoundVolumeView.exe로 기본 스피커(DefaultRenderDevice) 또는 마이크(DefaultCaptureDevice) 음소거 토글"""
     with _audio_lock:
         try:
-            CoInitialize()
-            enumerator = AudioUtilities.GetDeviceEnumerator()
-            volume = _create_volume_interface(enumerator, data_flow)
-            if volume is None:
+            if not os.path.exists(SOUND_VOLUME_VIEW_PATH):
+                print("SoundVolumeView.exe를 찾을 수 없습니다:", SOUND_VOLUME_VIEW_PATH)
                 return None
-            new_mute = not bool(volume.GetMute())
-            volume.SetMute(1 if new_mute else 0, None)
-            return new_mute
+
+            subprocess.run(
+                [SOUND_VOLUME_VIEW_PATH, "/Switch", target_alias],
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                timeout=5,
+            )
+            outputs, def_id, def_name, spk_muted, mic_muted = _load_audio_state_via_svv()
+            if outputs:
+                state["audio_outputs"] = outputs
+            if def_id:
+                state["audio_device_id"] = def_id
+                state["audio_device"] = def_name
+            if spk_muted is not None:
+                state["speaker_muted"] = spk_muted
+            if mic_muted is not None:
+                state["mic_muted"] = mic_muted
+
+            return mic_muted if target_alias == "DefaultCaptureDevice" else spk_muted
         except Exception as e:
             print("음소거 토글 실패:", e)
             return None
@@ -261,12 +271,16 @@ def _switch_audio_output():
     """버튼 클릭 시 장치 목록을 최신화하고 다음 출력 장치로 전환"""
     with _audio_lock:
         try:
-            outputs, def_id, def_name = _load_audio_outputs_via_svv()
+            outputs, def_id, def_name, spk_muted, mic_muted = _load_audio_state_via_svv()
             if outputs:
                 state["audio_outputs"] = outputs
                 if def_id:
                     state["audio_device_id"] = def_id
                     state["audio_device"] = def_name
+            if spk_muted is not None:
+                state["speaker_muted"] = spk_muted
+            if mic_muted is not None:
+                state["mic_muted"] = mic_muted
 
             active_outputs = state["audio_outputs"]
             if not active_outputs:
@@ -425,49 +439,23 @@ def _gpu_sync_loop():
 
 
 def _audio_sync_loop():
-    """오디오 상태 전담 스레드: COM 안정성 확보 (GetId 반복 호출 제거 + 5초마다 SoundVolumeView로 장치 변경 감지)"""
-    outputs, def_id, def_name = _load_audio_outputs_via_svv()
-    state["audio_outputs"] = outputs
-    if def_id:
-        state["audio_device_id"] = def_id
-        state["audio_device"] = def_name
-
-    CoInitialize()
-    enumerator = AudioUtilities.GetDeviceEnumerator()
-    mic_vol = _create_volume_interface(enumerator, EDataFlow.eCapture)
-    spk_vol = _create_volume_interface(enumerator, EDataFlow.eRender)
-    last_dev_id = state["audio_device_id"]
-    last_svv_check = time.time()
-
+    """오디오 상태 전담 스레드: SoundVolumeView.exe로 2초마다 장치/음소거 상태 동기화 (comtypes 크래시 원천 제거)"""
     while True:
         try:
-            now = time.time()
-            # 5초마다 SoundVolumeView로 기본 출력 장치 변경 확인 (comtypes GetId 크래시 방지)
-            if now - last_svv_check >= 5.0:
-                last_svv_check = now
-                outputs, def_id, def_name = _load_audio_outputs_via_svv()
-                with _audio_lock:
-                    if outputs:
-                        state["audio_outputs"] = outputs
-                    if def_id and def_id != state["audio_device_id"]:
-                        state["audio_device_id"] = def_id
-                        state["audio_device"] = def_name
-
             with _audio_lock:
-                if state["audio_device_id"] != last_dev_id:
-                    last_dev_id = state["audio_device_id"]
-                    spk_vol = _create_volume_interface(enumerator, EDataFlow.eRender)
-                    mic_vol = _create_volume_interface(enumerator, EDataFlow.eCapture)
-
-                if mic_vol is not None:
-                    state["mic_muted"] = bool(mic_vol.GetMute())
-                if spk_vol is not None:
-                    state["speaker_muted"] = bool(spk_vol.GetMute())
+                outputs, def_id, def_name, spk_muted, mic_muted = _load_audio_state_via_svv()
+                if outputs:
+                    state["audio_outputs"] = outputs
+                if def_id:
+                    state["audio_device_id"] = def_id
+                    state["audio_device"] = def_name
+                if spk_muted is not None:
+                    state["speaker_muted"] = spk_muted
+                if mic_muted is not None:
+                    state["mic_muted"] = mic_muted
         except Exception:
-            with _audio_lock:
-                mic_vol = _create_volume_interface(enumerator, EDataFlow.eCapture)
-                spk_vol = _create_volume_interface(enumerator, EDataFlow.eRender)
-        time.sleep(1.0)
+            pass
+        time.sleep(2.0)
 
 
 def _read_gpx_battery_from_lghub():
@@ -670,13 +658,13 @@ def get_stats():
 def do_action(action):
     try:
         if action == "mic_mute":
-            muted = _toggle_endpoint_mute(EDataFlow.eCapture)
+            muted = _toggle_endpoint_mute("DefaultCaptureDevice")
             if muted is not None:
                 state["mic_muted"] = muted
             return jsonify({"ok": True, "muted": state["mic_muted"]})
 
         elif action == "vol_mute":
-            muted = _toggle_endpoint_mute(EDataFlow.eRender)
+            muted = _toggle_endpoint_mute("DefaultRenderDevice")
             if muted is not None:
                 state["speaker_muted"] = muted
             return jsonify({"ok": True, "muted": state["speaker_muted"]})
