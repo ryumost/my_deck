@@ -25,24 +25,24 @@
       height: 100vh;
       width: 100vw;
       overflow: hidden;
-      padding: env(safe-area-inset-top, 16px) env(safe-area-inset-right, 16px) env(safe-area-inset-bottom, 16px) env(safe-area-inset-left, 16px);
+      padding: max(env(safe-area-inset-top, 22px), 22px) max(env(safe-area-inset-right, 24px), 24px) max(env(safe-area-inset-bottom, 16px), 16px) max(env(safe-area-inset-left, 24px), 24px);
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
 
     /* 상단 정보 영역 (시계 / 날씨 / 시스템 상태) */
     .top-row {
       display: flex;
-      gap: 14px;
-      height: 26%;
-      min-height: 140px;
+      gap: 12px;
+      height: 24%;
+      min-height: 126px;
     }
 
     .card {
       background: #181a1f;
       border: 1px solid #262930;
-      border-radius: 20px;
+      border-radius: 18px;
       position: relative;
       overflow: hidden;
     }
@@ -331,25 +331,25 @@
 
     /* 중단 미디어 플레이어 */
     .media-card {
-      height: 18%;
-      min-height: 96px;
+      height: 15.5%;
+      min-height: 80px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 20px;
-      gap: 16px;
+      padding: 10px 18px;
+      gap: 14px;
     }
     .media-info {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       min-width: 0;
       flex: 1;
     }
     .media-thumb {
-      width: 64px;
-      height: 64px;
-      border-radius: 12px;
+      width: 56px;
+      height: 56px;
+      border-radius: 11px;
       object-fit: cover;
       background: #23252b;
       display: flex;
@@ -362,15 +362,15 @@
       min-width: 0;
     }
     .media-title {
-      font-size: 18px;
+      font-size: 16px;
       font-weight: 700;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .media-artist {
-      font-size: 13px;
+      font-size: 12px;
       color: #a1a1aa;
       white-space: nowrap;
       overflow: hidden;
@@ -379,15 +379,15 @@
     .media-controls {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       flex-shrink: 0;
     }
     .media-btn {
       position: relative;
       overflow: hidden;
-      width: 54px;
-      height: 54px;
-      border-radius: 16px;
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
       border: 1px solid #2e313a;
       background: #23252b;
       color: #f4f4f5;
@@ -403,8 +403,8 @@
       background: #32353e;
     }
     .media-btn.play-main {
-      width: 62px;
-      height: 62px;
+      width: 54px;
+      height: 54px;
       background: #3b82f6;
       border-color: #60a5fa;
       --accent: 96, 165, 250;
@@ -419,7 +419,7 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       grid-template-rows: repeat(3, 1fr);
-      gap: 14px;
+      gap: 12px;
     }
 
     .deck-btn {
@@ -427,15 +427,15 @@
       overflow: hidden;
       background: #181a1f;
       border: 1px solid #262930;
-      border-radius: 20px;
+      border-radius: 18px;
       color: #f4f4f5;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 6px;
       cursor: pointer;
-      padding: 12px;
+      padding: 10px;
       --accent: 96, 165, 250;
       transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.22s ease, box-shadow 0.22s ease;
     }
@@ -451,16 +451,16 @@
       color: #e4e4e7;
     }
     .deck-btn svg.lucide {
-      width: 34px;
-      height: 34px;
+      width: 30px;
+      height: 30px;
       stroke-width: 1.8;
     }
     .deck-btn .btn-label {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
     }
     .deck-btn .btn-sub {
-      font-size: 12px;
+      font-size: 11px;
       color: #a1a1aa;
       max-width: 92%;
       white-space: nowrap;
@@ -641,54 +641,59 @@
       height: 18px;
     }
 
-    /* 페이지 전환 탭 바 (미디어 카드 아래 고정) */
-    .page-tabs {
-      display: flex;
-      gap: 8px;
-      background: #14161b;
-      border: 1px solid #262930;
-      border-radius: 14px;
-      padding: 4px;
-      flex-shrink: 0;
-    }
-    .page-tab-btn {
-      flex: 1;
-      height: 34px;
-      border: none;
-      border-radius: 10px;
-      background: transparent;
-      color: #a1a1aa;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
-    }
-    .page-tab-btn svg {
-      width: 15px;
-      height: 15px;
-    }
-    .page-tab-btn.active {
-      background: #272b34;
-      color: #f4f4f5;
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-    }
-
-    /* 페이지 컨테이너 */
-    .page-panel {
+    /* 좌우 슬라이딩 페이지 캐러셀 */
+    .pages-carousel {
       flex: 1;
       min-height: 0;
+      display: flex;
+      flex-direction: row;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      gap: 16px;
+    }
+    .pages-carousel::-webkit-scrollbar {
       display: none;
     }
-    .page-panel.active {
+    .page-panel {
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
       display: flex;
       flex-direction: column;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
     }
     .page-panel > .grid {
       height: 100%;
+    }
+
+    /* 하단 페이지 인디케이터 점 */
+    .page-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 4px 0 2px;
+      flex-shrink: 0;
+    }
+    .page-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      border: none;
+      padding: 0;
+      background: rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+      transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease, transform 0.18s ease;
+    }
+    .page-dot.active {
+      width: 22px;
+      background: rgba(255, 255, 255, 0.88);
     }
 
     /* 2페이지 버튼 보조 그룹 태그 */
@@ -1239,21 +1244,11 @@
     </div>
   </div>
 
-  <!-- 페이지 전환 탭 (상단 정보 + 미디어 플레이어 고정) -->
-  <div class="page-tabs">
-    <button class="page-tab-btn active" data-page="main" onclick="switchPage('main')">
-      <i data-lucide="layout-grid"></i><span>메인</span>
-    </button>
-    <button class="page-tab-btn" data-page="game" onclick="switchPage('game')">
-      <i data-lucide="gamepad-2"></i><span>게임</span>
-    </button>
-    <button class="page-tab-btn" data-page="lol" onclick="switchPage('lol')">
-      <i data-lucide="swords"></i><span>롤 인게임</span>
-    </button>
-  </div>
+  <!-- 좌우 슬라이딩 페이지 캐러셀 (상단 정보 + 미디어 플레이어 고정) -->
+  <div class="pages-carousel" id="pagesCarousel">
 
   <!-- 1페이지: 메인 (기존 3x3 그리드 유지) -->
-  <div class="page-panel active" id="page-main">
+  <div class="page-panel" id="page-main">
     <div class="grid">
       <button class="deck-btn color-green" id="micBtn" onclick="doAction('mic_mute')">
         <span class="btn-icon" id="micIconWrap"><i data-lucide="mic"></i></span>
@@ -1404,6 +1399,15 @@
         </div>
       </div>
     </div>
+  </div>
+
+  </div> <!-- /.pages-carousel -->
+
+  <!-- 하단 페이지 인디케이터 점 -->
+  <div class="page-dots" id="pageDots" aria-label="페이지 선택">
+    <button class="page-dot active" data-index="0" onclick="switchPage('main')" aria-label="메인 페이지"></button>
+    <button class="page-dot" data-index="1" onclick="switchPage('game')" aria-label="게임 페이지"></button>
+    <button class="page-dot" data-index="2" onclick="switchPage('lol')" aria-label="롤 인게임 페이지"></button>
   </div>
 
   <!-- FC 온라인 수수료 계산기 모달 -->
@@ -1637,16 +1641,70 @@ function resizeCanvas() {
       }, 2200);
     }
 
-    // 페이지 전환 (메인 / 게임 / 롤 인게임)
+    // 페이지 전환 (좌우 슬라이딩 캐러셀 + 하단 점 인디케이터)
+    const PAGE_ORDER = ["main", "game", "lol"];
+    const PAGE_NAMES = { main: "메인", game: "게임", lol: "롤 인게임" };
+    const carousel = document.getElementById("pagesCarousel");
+    let currentPageIdx = 0;
+
+    function updatePageDots(idx) {
+      currentPageIdx = idx;
+      document.querySelectorAll(".page-dot").forEach((dot, i) => {
+        dot.classList.toggle("active", i === idx);
+      });
+    }
+
     function switchPage(page) {
-      document.querySelectorAll(".page-tab-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.page === page);
+      const idx = PAGE_ORDER.indexOf(page);
+      if (idx === -1 || !carousel) return;
+      const slideWidth = carousel.clientWidth + 16; // gap 포함
+      carousel.scrollTo({ left: idx * slideWidth, behavior: "smooth" });
+      updatePageDots(idx);
+      showToast(`${PAGE_NAMES[page] || page} 페이지로 이동했습니다.`);
+    }
+
+    if (carousel) {
+      let scrollTick = null;
+      carousel.addEventListener("scroll", () => {
+        if (scrollTick) cancelAnimationFrame(scrollTick);
+        scrollTick = requestAnimationFrame(() => {
+          const slideWidth = carousel.clientWidth + 16;
+          if (slideWidth <= 0) return;
+          const idx = Math.max(0, Math.min(PAGE_ORDER.length - 1, Math.round(carousel.scrollLeft / slideWidth)));
+          if (idx !== currentPageIdx) {
+            updatePageDots(idx);
+          }
+        });
+      }, { passive: true });
+
+      window.addEventListener("resize", () => {
+        const slideWidth = carousel.clientWidth + 16;
+        carousel.scrollTo({ left: currentPageIdx * slideWidth, behavior: "auto" });
       });
-      document.querySelectorAll(".page-panel").forEach((panel) => {
-        panel.classList.toggle("active", panel.id === `page-${page}`);
+
+      // PC 마우스 드래그 슬라이딩 지원
+      let dragStartX = 0;
+      let dragStartScroll = 0;
+      let isDragging = false;
+      carousel.addEventListener("pointerdown", (e) => {
+        if (e.pointerType !== "mouse") return;
+        if (e.target.closest("button, input, .lol-player-row")) return;
+        isDragging = true;
+        dragStartX = e.clientX;
+        dragStartScroll = carousel.scrollLeft;
       });
-      const names = { main: "메인", game: "게임", lol: "롤 인게임" };
-      showToast(`${names[page] || page} 페이지로 이동했습니다.`);
+      window.addEventListener("pointermove", (e) => {
+        if (!isDragging) return;
+        carousel.scrollLeft = dragStartScroll - (e.clientX - dragStartX);
+      });
+      window.addEventListener("pointerup", () => {
+        if (!isDragging) return;
+        isDragging = false;
+        const slideWidth = carousel.clientWidth + 16;
+        const idx = Math.max(0, Math.min(PAGE_ORDER.length - 1, Math.round(carousel.scrollLeft / slideWidth)));
+        carousel.scrollTo({ left: idx * slideWidth, behavior: "smooth" });
+        updatePageDots(idx);
+      });
     }
 
     // FC 온라인 수수료 계산기 모달
