@@ -8,6 +8,9 @@ import threading
 import subprocess
 import webbrowser
 import urllib.request
+import urllib.parse
+import ssl
+import re
 import json
 import tempfile
 import shutil
@@ -105,9 +108,16 @@ weather_cache = {
     },
 }
 
-# 네트워크 속도 계산용 전역 변수
+# 네트워크 속도 계산용 전역 변수 (로그오프/절전 복귀 시 스파이크 방지)
 last_net_io = psutil.net_io_counters()
-last_net_time = time.time()
+last_net_time = time.monotonic()
+last_net_down = 0.0
+last_net_up = 0.0
+
+# 롤 인게임 기준 계정 (본인 하이라이트 / 아군·적군 구분)
+LOL_MY_GAME_NAME = "제일님"
+LOL_MY_TAG_LINE = "ryumost"
+_lol_champ_cache = {}
 
 
 def get_local_ip():
@@ -619,24 +629,190 @@ def index():
     return resp
 
 
+def _get_stove_path():
+    candidates = [
+        r"D:\Game\STOVE\STOVE.exe",
+        r"C:\Program Files (x86)\Smilegate\STOVE\STOVE.exe",
+        r"C:\ProgramData\Smilegate\STOVE\STOVE.exe",
+        r"D:\Program Files\Smilegate\STOVE\STOVE.exe",
+    ]
+    for p in candidates:
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def _get_riot_client_path():
+    installs_json = r"C:\ProgramData\Riot Games\RiotClientInstalls.json"
+    if os.path.exists(installs_json):
+        try:
+            with open(installs_json, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            for key in ("rc_live", "rc_default"):
+                p = data.get(key)
+                if p and os.path.exists(p):
+                    return p
+        except Exception:
+            pass
+    for p in (
+        r"D:\Game\Riot Games\Riot Client\RiotClientServices.exe",
+        r"C:\Riot Games\Riot Client\RiotClientServices.exe",
+        r"D:\Riot Games\Riot Client\RiotClientServices.exe",
+    ):
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def _find_lcu_credentials():
+    """실행 중인 롤 클라이언트(LeagueClientUx.exe)의 --app-port / --remoting-auth-token 또는 lockfile 파싱"""
+    for proc in psutil.process_iter(["name", "cmdline"]):
+        try:
+            if (proc.info.get("name") or "").lower() == "leagueclientux.exe":
+                cmdline = " ".join(proc.info.get("cmdline") or [])
+                m_port = re.search(r"--app-port=(\d+)", cmdline)
+                m_token = re.search(r"--remoting-auth-token=([^\s\"']+)", cmdline)
+                if m_port and m_token:
+                    return int(m_port.group(1)), m_token.group(1)
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+
+    lockfile_candidates = [
+        r"D:\Game\Riot Games\League of Legends\lockfile",
+        r"C:\Riot Games\League of Legends\lockfile",
+        r"D:\Riot Games\League of Legends\lockfile",
+        r"C:\Game\Riot Games\League of Legends\lockfile",
+    ]
+    for lf in lockfile_candidates:
+        if os.path.exists(lf):
+            try:
+                with open(lf, "r", encoding="utf-8") as f:
+                    parts = f.read().strip().split(":")
+                if len(parts) >= 4:
+                    return int(parts[2]), parts[3]
+            except Exception:
+                continue
+    return None, None
+
+
+def _lcu_get(port, token, path, timeout=3):
+    """LCU 로컬 HTTPS API 호출 (SSL 검증 무시)"""
+    url = f"https://127.0.0.1:{port}{path}"
+    auth = base64.b64encode(f"riot:{token}".encode("utf-8")).decode("ascii")
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Basic {auth}",
+            "Accept": "application/json",
+        },
+    )
+    ctx = ssl._create_unverified_context()
+    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _get_lol_champ_map(port, token):
+    """LCU에서 챔피언 ID -> 이름 매핑을 1회 조회 후 캐시"""
+    if _lol_champ_cache:
+        return _lol_champ_cache
+    try:
+        items = _lcu_get(port, token, "/lol-game-data/assets/v1/champion-summary.json", timeout=4)
+        if isinstance(items, list):
+            for c in items:
+                cid = c.get("id")
+                name = c.get("name")
+                if cid is not None and name and cid != -1:
+                    _lol_champ_cache[int(cid)] = name
+    except Exception:
+        pass
+    return _lol_champ_cache
+
+
+def _format_tier(tier, division="", lp=None):
+    if not tier or str(tier).upper() in ("NONE", "UNRANKED", ""):
+        return "언랭크"
+    t = str(tier).upper()
+    tier_kr = {
+        "IRON": "아이언",
+        "BRONZE": "브론즈",
+        "SILVER": "실버",
+        "GOLD": "골드",
+        "PLATINUM": "플래티넘",
+        "EMERALD": "에메랄드",
+        "DIAMOND": "다이아",
+        "MASTER": "마스터",
+        "GRANDMASTER": "그랜드마스터",
+        "CHALLENGER": "챌린저",
+    }.get(t, t.title())
+    if t in ("MASTER", "GRANDMASTER", "CHALLENGER"):
+        return f"{tier_kr} {lp}LP" if lp is not None else tier_kr
+    div_str = f" {division}" if division and str(division).upper() != "NA" else ""
+    lp_str = f" {lp}LP" if lp is not None else ""
+    return f"{tier_kr}{div_str}{lp_str}"
+
+
+def _extract_ranked_info(port, token, puuid):
+    if not puuid:
+        return "언랭크", "언랭크", "UNRANKED"
+    try:
+        stats = _lcu_get(port, token, f"/lol-ranked/v1/ranked-stats/{puuid}", timeout=3)
+        queue_map = stats.get("queueMap") or {}
+        q = queue_map.get("RANKED_SOLO_5x5") or {}
+        if not q.get("tier") or str(q.get("tier")).upper() in ("NONE", ""):
+            flex = queue_map.get("RANKED_FLEX_SR") or {}
+            if flex.get("tier") and str(flex.get("tier")).upper() not in ("NONE", ""):
+                q = flex
+
+        cur_tier_raw = q.get("tier") or "UNRANKED"
+        cur_div = q.get("division") or ""
+        cur_lp = q.get("leaguePoints")
+        prev_tier_raw = q.get("previousSeasonEndTier") or "UNRANKED"
+        prev_div = q.get("previousSeasonEndDivision") or ""
+
+        cur_text = _format_tier(cur_tier_raw, cur_div, cur_lp if str(cur_tier_raw).upper() not in ("NONE", "UNRANKED", "") else None)
+        prev_text = _format_tier(prev_tier_raw, prev_div, None)
+        return cur_text, prev_text, str(cur_tier_raw).upper()
+    except Exception:
+        return "조회 실패", "언랭크", "UNRANKED"
+
+
 @app.route("/api/stats")
 def get_stats():
-    global last_net_io, last_net_time
+    global last_net_io, last_net_time, last_net_down, last_net_up
 
     ram = psutil.virtual_memory().percent
 
     current_net_io = psutil.net_io_counters()
-    now_time = time.time()
-    dt = now_time - last_net_time if now_time > last_net_time else 1.0
+    now_time = time.monotonic()
+    dt = now_time - last_net_time
 
-    bytes_sent_diff = max(0, current_net_io.bytes_sent - last_net_io.bytes_sent)
-    bytes_recv_diff = max(0, current_net_io.bytes_recv - last_net_io.bytes_recv)
-
-    mb_sent = (bytes_sent_diff / (1024 * 1024)) / dt
-    mb_recv = (bytes_recv_diff / (1024 * 1024)) / dt
-
-    last_net_io = current_net_io
-    last_net_time = now_time
+    # 로그오프/절전 복귀 후 장시간 공백 또는 비정상적 짧은 간격(중복 요청) 스파이크 방지
+    if dt < 0.25:
+        mb_recv = last_net_down
+        mb_sent = last_net_up
+    elif (
+        dt > 5.0
+        or current_net_io.bytes_sent < last_net_io.bytes_sent
+        or current_net_io.bytes_recv < last_net_io.bytes_recv
+    ):
+        last_net_io = current_net_io
+        last_net_time = now_time
+        last_net_down = 0.0
+        last_net_up = 0.0
+        mb_recv = 0.0
+        mb_sent = 0.0
+    else:
+        bytes_sent_diff = current_net_io.bytes_sent - last_net_io.bytes_sent
+        bytes_recv_diff = current_net_io.bytes_recv - last_net_io.bytes_recv
+        mb_sent = (bytes_sent_diff / (1024 * 1024)) / dt
+        mb_recv = (bytes_recv_diff / (1024 * 1024)) / dt
+        if mb_sent > 10000 or mb_recv > 10000:
+            mb_sent = 0.0
+            mb_recv = 0.0
+        last_net_io = current_net_io
+        last_net_time = now_time
+        last_net_down = mb_recv
+        last_net_up = mb_sent
 
     return jsonify({
         "cpu": state["cpu"],
@@ -723,9 +899,139 @@ def do_action(action):
             webbrowser.open("https://www.youtube.com")
             return jsonify({"ok": True})
 
+        elif action == "open_stove":
+            if not _bring_window_to_front(["STOVE", "스토브"]):
+                stove_path = _get_stove_path()
+                if stove_path:
+                    subprocess.Popen([stove_path])
+                else:
+                    return jsonify({"ok": False, "error": "STOVE 클라이언트를 찾을 수 없습니다"}), 404
+            return jsonify({"ok": True})
+
+        elif action == "open_loainven":
+            webbrowser.open("https://lostark.inven.co.kr/")
+            return jsonify({"ok": True})
+
+        elif action == "open_loawa":
+            webbrowser.open("https://loawa.com/")
+            return jsonify({"ok": True})
+
+        elif action == "open_fconline":
+            webbrowser.open("https://fconline.nexon.com/")
+            return jsonify({"ok": True})
+
+        elif action == "open_fifainven":
+            webbrowser.open("https://fconline.inven.co.kr/")
+            return jsonify({"ok": True})
+
+        elif action == "open_lol":
+            if not _bring_window_to_front(["League of Legends", "Riot Client", "라이엇 클라이언트"]):
+                riot_path = _get_riot_client_path()
+                if riot_path:
+                    subprocess.Popen([
+                        riot_path,
+                        "--launch-product=league_of_legends",
+                        "--launch-patchline=live",
+                    ])
+                else:
+                    return jsonify({"ok": False, "error": "라이엇 클라이언트를 찾을 수 없습니다"}), 404
+            return jsonify({"ok": True})
+
+        elif action == "open_opgg":
+            webbrowser.open("https://www.op.gg/")
+            return jsonify({"ok": True})
+
         return jsonify({"ok": False, "error": "unknown action"}), 400
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/lol/ingame", methods=["GET"])
+def get_lol_ingame():
+    """LCU 로컬 API로 현재 진행 중인 롤 게임 10명 정보 조회 (On-Demand)"""
+    port, token = _find_lcu_credentials()
+    if not port or not token:
+        return jsonify({
+            "ok": False,
+            "status": "not_running",
+            "message": "롤 클라이언트가 실행 중이 아닙니다",
+            "allies": [],
+            "enemies": [],
+        })
+
+    try:
+        session = _lcu_get(port, token, "/lol-gameflow/v1/session", timeout=3)
+    except Exception:
+        return jsonify({
+            "ok": False,
+            "status": "not_running",
+            "message": "롤 클라이언트가 실행 중이 아닙니다",
+            "allies": [],
+            "enemies": [],
+        })
+
+    phase = session.get("phase") or ""
+    game_data = session.get("gameData") or {}
+    team_one = game_data.get("teamOne") or []
+    team_two = game_data.get("teamTwo") or []
+
+    if phase not in ("InProgress", "GameStart", "Reconnect", "WaitingForStats", "PreEndOfGame") or (not team_one and not team_two):
+        return jsonify({
+            "ok": False,
+            "status": "not_ingame",
+            "phase": phase,
+            "message": "현재 진행 중인 게임이 없습니다",
+            "allies": [],
+            "enemies": [],
+        })
+
+    champ_map = _get_lol_champ_map(port, token)
+
+    def parse_player(p):
+        puuid = p.get("puuid") or ""
+        cid = p.get("championId")
+        champ_name = champ_map.get(int(cid), f"챔피언 #{cid}") if cid is not None else "알 수 없음"
+        gname = (p.get("riotIdGameName") or p.get("gameName") or p.get("summonerName") or "알 수 없음").strip()
+        tagline = (p.get("riotIdTagline") or p.get("tagLine") or "").strip()
+        display_name = f"{gname}#{tagline}" if tagline else gname
+        is_me = (
+            gname.lower() == LOL_MY_GAME_NAME.lower()
+            and (not tagline or tagline.lower() == LOL_MY_TAG_LINE.lower())
+        )
+        cur_tier, prev_tier, tier_key = _extract_ranked_info(port, token, puuid)
+        opgg_slug = urllib.parse.quote(f"{gname}-{tagline}" if tagline else gname, safe="")
+        opgg_url = f"https://www.op.gg/summoners/kr/{opgg_slug}"
+        return {
+            "puuid": puuid,
+            "champion_id": cid,
+            "champion": champ_name,
+            "game_name": gname,
+            "tag_line": tagline,
+            "name": display_name,
+            "current_tier": cur_tier,
+            "prev_tier": prev_tier,
+            "tier_key": tier_key,
+            "is_me": is_me,
+            "opgg_url": opgg_url,
+        }
+
+    parsed_one = [parse_player(p) for p in team_one]
+    parsed_two = [parse_player(p) for p in team_two]
+
+    if any(p["is_me"] for p in parsed_two):
+        allies, enemies = parsed_two, parsed_one
+    else:
+        allies, enemies = parsed_one, parsed_two
+
+    return jsonify({
+        "ok": True,
+        "status": "ingame",
+        "phase": phase,
+        "message": "조회 완료",
+        "my_account": f"{LOL_MY_GAME_NAME}#{LOL_MY_TAG_LINE}",
+        "allies": allies,
+        "enemies": enemies,
+    })
 
 
 def create_tray_icon():

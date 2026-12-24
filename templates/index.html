@@ -590,9 +590,545 @@
       opacity: 1;
       pointer-events: auto;
     }
+
+    /* 상단 토스트 알림 (다크 필 디자인) */
+    .top-toast {
+      position: fixed;
+      top: max(env(safe-area-inset-top, 12px), 12px);
+      left: 50%;
+      transform: translate(-50%, -22px) scale(0.96);
+      z-index: 9000;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      background: rgba(20, 24, 32, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 999px;
+      color: #f4f4f5;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 18px rgba(34, 211, 238, 0.14);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      max-width: calc(100vw - 32px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      backdrop-filter: blur(10px);
+    }
+    .top-toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+    .top-toast.error {
+      border-color: rgba(248, 113, 113, 0.5);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 18px rgba(248, 113, 113, 0.18);
+    }
+    .top-toast-icon {
+      color: #38bdf8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .top-toast.error .top-toast-icon {
+      color: #f87171;
+    }
+    .top-toast-icon svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    /* 페이지 전환 탭 바 (미디어 카드 아래 고정) */
+    .page-tabs {
+      display: flex;
+      gap: 8px;
+      background: #14161b;
+      border: 1px solid #262930;
+      border-radius: 14px;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+    .page-tab-btn {
+      flex: 1;
+      height: 34px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: #a1a1aa;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .page-tab-btn svg {
+      width: 15px;
+      height: 15px;
+    }
+    .page-tab-btn.active {
+      background: #272b34;
+      color: #f4f4f5;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    /* 페이지 컨테이너 */
+    .page-panel {
+      flex: 1;
+      min-height: 0;
+      display: none;
+    }
+    .page-panel.active {
+      display: flex;
+      flex-direction: column;
+    }
+    .page-panel > .grid {
+      height: 100%;
+    }
+
+    /* 2페이지 버튼 보조 그룹 태그 */
+    .btn-tag {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(var(--accent), 0.14);
+      color: rgba(var(--accent), 0.95);
+      border: 1px solid rgba(var(--accent), 0.25);
+    }
+
+    /* 3페이지: 롤 인게임 정보 */
+    .lol-panel {
+      background: #181a1f;
+      border: 1px solid #262930;
+      border-radius: 20px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .lol-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .lol-header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .lol-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #f4f4f5;
+      white-space: nowrap;
+    }
+    .lol-phase-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #23252b;
+      border: 1px solid #32353e;
+      color: #a1a1aa;
+      white-space: nowrap;
+    }
+    .lol-phase-badge.ingame {
+      background: rgba(34, 197, 94, 0.15);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #4ade80;
+    }
+    .lol-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .lol-action-btn {
+      position: relative;
+      overflow: hidden;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid #32353e;
+      background: #23252b;
+      color: #e4e4e7;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      --accent: 96, 165, 250;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .lol-action-btn:active {
+      transform: scale(0.95);
+    }
+    .lol-action-btn.enemy-search {
+      --accent: 248, 113, 113;
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+    .lol-action-btn.refresh-lol {
+      --accent: 56, 189, 248;
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+    }
+    .lol-action-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .lol-action-btn svg {
+      width: 14px;
+      height: 14px;
+    }
+    .lol-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .lol-empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: #a1a1aa;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .lol-empty svg {
+      width: 36px;
+      height: 36px;
+      color: #52525b;
+    }
+    .lol-empty-sub {
+      font-size: 12px;
+      color: #71717a;
+      font-weight: 500;
+    }
+    .lol-teams {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .lol-team-col {
+      background: #13151a;
+      border: 1px solid #262930;
+      border-radius: 14px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .lol-team-title {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .lol-team-title.ally { color: #60a5fa; }
+    .lol-team-title.enemy { color: #f87171; }
+    .lol-player-row {
+      background: #1c1f26;
+      border: 1px solid #2a2e38;
+      border-radius: 10px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+      flex-shrink: 0;
+    }
+    .lol-player-row:active {
+      background: #262a34;
+    }
+    .lol-player-row.is-me {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.12);
+    }
+    .lol-p-left {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .lol-p-champ {
+      font-size: 12px;
+      font-weight: 800;
+      color: #f4f4f5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lol-p-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: #a1a1aa;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lol-player-row.is-me .lol-p-name {
+      color: #7dd3fc;
+    }
+    .lol-p-right {
+      text-align: right;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .lol-p-tier {
+      font-size: 11px;
+      font-weight: 800;
+      color: #e4e4e7;
+      white-space: nowrap;
+    }
+    .lol-p-prev {
+      font-size: 10px;
+      font-weight: 600;
+      color: #71717a;
+      white-space: nowrap;
+    }
+
+    /* FC 온라인 수수료 계산기 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 8000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      backdrop-filter: blur(4px);
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: #181a1f;
+      border: 1px solid #2e323c;
+      border-radius: 22px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: #f4f4f5;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-title svg {
+      width: 20px;
+      height: 20px;
+      color: #4ade80;
+    }
+    .modal-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid #32353e;
+      background: #23252b;
+      color: #a1a1aa;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .fee-input-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .fee-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #a1a1aa;
+      display: flex;
+      justify-content: space-between;
+    }
+    .fee-korean-preview {
+      color: #60a5fa;
+      font-weight: 700;
+    }
+    .fee-input {
+      width: 100%;
+      height: 46px;
+      border-radius: 12px;
+      border: 1px solid #32353e;
+      background: #111318;
+      color: #f4f4f5;
+      font-size: 20px;
+      font-weight: 800;
+      padding: 0 14px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+    .fee-input:focus {
+      border-color: #4ade80;
+    }
+    .fee-unit-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .fee-unit-btn {
+      flex: 1;
+      min-width: 68px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid #32353e;
+      background: #23252b;
+      color: #e4e4e7;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .fee-unit-btn:active {
+      background: #32353e;
+    }
+    .fee-unit-btn.clear {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.12);
+    }
+    .fee-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .fee-check-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .fee-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #23252b;
+      border: 1px solid #32353e;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #e4e4e7;
+      cursor: pointer;
+    }
+    .fee-check input {
+      width: 17px;
+      height: 17px;
+      accent-color: #4ade80;
+    }
+    .fee-coupon-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .fee-coupon-btn {
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid #32353e;
+      background: #23252b;
+      color: #a1a1aa;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .fee-coupon-btn.active {
+      background: rgba(74, 222, 128, 0.18);
+      border-color: rgba(74, 222, 128, 0.6);
+      color: #4ade80;
+    }
+    .fee-result-box {
+      background: #111318;
+      border: 1px solid #2a2e38;
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .fee-res-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #a1a1aa;
+      font-weight: 600;
+    }
+    .fee-res-net {
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px solid #262930;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .fee-res-net-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: #e4e4e7;
+    }
+    .fee-res-net-val {
+      font-size: 22px;
+      font-weight: 900;
+      color: #4ade80;
+    }
   </style>
 </head>
 <body>
+
+  <!-- 상단 토스트 알림 -->
+  <div class="top-toast" id="topToast" role="status" aria-live="polite">
+    <span class="top-toast-icon" id="topToastIcon"><i data-lucide="sparkles"></i></span>
+    <span id="topToastText">알림</span>
+  </div>
 
   <!-- 연결 끊김 1분 후 검은 화면 -->
   <div class="sleep-overlay" id="sleepOverlay"></div>
@@ -703,57 +1239,227 @@
     </div>
   </div>
 
-  <!-- 메인 버튼 그리드 (3x3) -->
-  <div class="grid">
-    <button class="deck-btn color-green" id="micBtn" onclick="doAction('mic_mute')">
-      <span class="btn-icon" id="micIconWrap"><i data-lucide="mic"></i></span>
-      <span class="btn-label" id="micLabel">마이크 ON</span>
+  <!-- 페이지 전환 탭 (상단 정보 + 미디어 플레이어 고정) -->
+  <div class="page-tabs">
+    <button class="page-tab-btn active" data-page="main" onclick="switchPage('main')">
+      <i data-lucide="layout-grid"></i><span>메인</span>
     </button>
+    <button class="page-tab-btn" data-page="game" onclick="switchPage('game')">
+      <i data-lucide="gamepad-2"></i><span>게임</span>
+    </button>
+    <button class="page-tab-btn" data-page="lol" onclick="switchPage('lol')">
+      <i data-lucide="swords"></i><span>롤 인게임</span>
+    </button>
+  </div>
 
-    <button class="deck-btn color-blue" id="volBtn" onclick="doAction('vol_mute')">
-      <span class="btn-icon" id="volIconWrap"><i data-lucide="volume-2"></i></span>
-      <span class="btn-label" id="volLabel">스피커 ON</span>
-    </button>
+  <!-- 1페이지: 메인 (기존 3x3 그리드 유지) -->
+  <div class="page-panel active" id="page-main">
+    <div class="grid">
+      <button class="deck-btn color-green" id="micBtn" onclick="doAction('mic_mute')">
+        <span class="btn-icon" id="micIconWrap"><i data-lucide="mic"></i></span>
+        <span class="btn-label" id="micLabel">마이크 ON</span>
+      </button>
 
-    <button class="deck-btn color-purple" onclick="doAction('audio_output')">
-      <span class="btn-icon"><i data-lucide="headphones"></i></span>
-      <span class="btn-label">오디오 출력 변경</span>
-      <span class="btn-sub" id="audioDevice">불러오는 중...</span>
-    </button>
+      <button class="deck-btn color-blue" id="volBtn" onclick="doAction('vol_mute')">
+        <span class="btn-icon" id="volIconWrap"><i data-lucide="volume-2"></i></span>
+        <span class="btn-label" id="volLabel">스피커 ON</span>
+      </button>
 
-    <button class="deck-btn color-amber" onclick="doAction('open_notepad')">
-      <span class="btn-icon"><i data-lucide="file-text"></i></span>
-      <span class="btn-label">메모장</span>
-    </button>
+      <button class="deck-btn color-purple" onclick="doAction('audio_output')">
+        <span class="btn-icon"><i data-lucide="headphones"></i></span>
+        <span class="btn-label">오디오 출력 변경</span>
+        <span class="btn-sub" id="audioDevice">불러오는 중...</span>
+      </button>
 
-    <button class="deck-btn color-cyan" onclick="doAction('open_calc')">
-      <span class="btn-icon"><i data-lucide="calculator"></i></span>
-      <span class="btn-label">계산기</span>
-    </button>
+      <button class="deck-btn color-amber" onclick="doAction('open_notepad')">
+        <span class="btn-icon"><i data-lucide="file-text"></i></span>
+        <span class="btn-label">메모장</span>
+      </button>
 
-    <button class="deck-btn color-blue" onclick="doAction('screenshot')">
-      <span class="btn-icon"><i data-lucide="camera"></i></span>
-      <span class="btn-label">스크린샷</span>
-    </button>
+      <button class="deck-btn color-cyan" onclick="doAction('open_calc')">
+        <span class="btn-icon"><i data-lucide="calculator"></i></span>
+        <span class="btn-label">계산기</span>
+      </button>
 
-    <button class="deck-btn color-indigo" onclick="doAction('open_discord')">
-      <span class="btn-icon"><i data-lucide="message-square"></i></span>
-      <span class="btn-label">디스코드</span>
-    </button>
+      <button class="deck-btn color-blue" onclick="doAction('screenshot')">
+        <span class="btn-icon"><i data-lucide="camera"></i></span>
+        <span class="btn-label">스크린샷</span>
+      </button>
 
-    <button class="deck-btn color-amber" onclick="doAction('open_kakao')">
-      <span class="btn-icon"><i data-lucide="message-circle"></i></span>
-      <span class="btn-label">카카오톡</span>
-    </button>
+      <button class="deck-btn color-indigo" onclick="doAction('open_discord')">
+        <span class="btn-icon"><i data-lucide="message-square"></i></span>
+        <span class="btn-label">디스코드</span>
+      </button>
 
-    <button class="deck-btn color-red" onclick="doAction('open_youtube')">
-      <span class="btn-icon">
-        <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true">
-          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
-        </svg>
-      </span>
-      <span class="btn-label">유튜브</span>
-    </button>
+      <button class="deck-btn color-amber" onclick="doAction('open_kakao')">
+        <span class="btn-icon"><i data-lucide="message-circle"></i></span>
+        <span class="btn-label">카카오톡</span>
+      </button>
+
+      <button class="deck-btn color-red" onclick="doAction('open_youtube')">
+        <span class="btn-icon">
+          <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true">
+            <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+          </svg>
+        </span>
+        <span class="btn-label">유튜브</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 2페이지: 게임 전용 허브 (3x3) -->
+  <div class="page-panel" id="page-game">
+    <div class="grid">
+      <!-- 1행: 로스트아크 -->
+      <button class="deck-btn color-amber" onclick="doAction('open_stove')">
+        <span class="btn-tag">로아</span>
+        <span class="btn-icon"><i data-lucide="flame"></i></span>
+        <span class="btn-label">로아 클라이언트</span>
+        <span class="btn-sub">STOVE 실행</span>
+      </button>
+
+      <button class="deck-btn color-amber" onclick="doAction('open_loainven')">
+        <span class="btn-tag">로아</span>
+        <span class="btn-icon"><i data-lucide="book-open"></i></span>
+        <span class="btn-label">로아 인벤</span>
+        <span class="btn-sub">lostark.inven.co.kr</span>
+      </button>
+
+      <button class="deck-btn color-purple" onclick="doAction('open_loawa')">
+        <span class="btn-tag">로아</span>
+        <span class="btn-icon"><i data-lucide="search"></i></span>
+        <span class="btn-label">로아와</span>
+        <span class="btn-sub">loawa.com</span>
+      </button>
+
+      <!-- 2행: FC 온라인 / 피파 -->
+      <button class="deck-btn color-green" onclick="doAction('open_fconline')">
+        <span class="btn-tag">FC</span>
+        <span class="btn-icon"><i data-lucide="trophy"></i></span>
+        <span class="btn-label">피파 사이트</span>
+        <span class="btn-sub">fconline.nexon.com</span>
+      </button>
+
+      <button class="deck-btn color-green" onclick="doAction('open_fifainven')">
+        <span class="btn-tag">FC</span>
+        <span class="btn-icon"><i data-lucide="newspaper"></i></span>
+        <span class="btn-label">피파 인벤</span>
+        <span class="btn-sub">fconline.inven.co.kr</span>
+      </button>
+
+      <button class="deck-btn color-cyan" onclick="openFeeModal()">
+        <span class="btn-tag">FC</span>
+        <span class="btn-icon"><i data-lucide="percent"></i></span>
+        <span class="btn-label">수수료 계산기</span>
+        <span class="btn-sub">화면 내 팝업 계산</span>
+      </button>
+
+      <!-- 3행: 리그 오브 레전드 -->
+      <button class="deck-btn color-blue" onclick="doAction('open_lol')">
+        <span class="btn-tag">LoL</span>
+        <span class="btn-icon"><i data-lucide="shield"></i></span>
+        <span class="btn-label">롤 클라이언트</span>
+        <span class="btn-sub">Riot Client 실행</span>
+      </button>
+
+      <button class="deck-btn color-indigo" onclick="doAction('open_opgg')">
+        <span class="btn-tag">LoL</span>
+        <span class="btn-icon"><i data-lucide="bar-chart-3"></i></span>
+        <span class="btn-label">OP.GG</span>
+        <span class="btn-sub">www.op.gg</span>
+      </button>
+
+      <button class="deck-btn color-red" onclick="switchPage('lol')">
+        <span class="btn-tag">LoL</span>
+        <span class="btn-icon"><i data-lucide="swords"></i></span>
+        <span class="btn-label">인게임 정보</span>
+        <span class="btn-sub">3페이지로 이동</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 3페이지: 롤 인게임 정보 (On-Demand) -->
+  <div class="page-panel" id="page-lol">
+    <div class="lol-panel">
+      <div class="lol-header">
+        <div class="lol-header-left">
+          <span class="lol-title">롤 인게임 정보</span>
+          <span class="lol-phase-badge" id="lolPhaseBadge">대기 중</span>
+        </div>
+        <div class="lol-actions">
+          <button class="lol-action-btn enemy-search" id="enemyMultiBtn" onclick="openEnemyMultisearch()" disabled>
+            <i data-lucide="users"></i><span>적팀 멀티서치</span>
+          </button>
+          <button class="lol-action-btn refresh-lol" id="lolRefreshBtn" onclick="fetchLolIngame()">
+            <i data-lucide="refresh-cw"></i><span>새로고침</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="lol-body" id="lolBody">
+        <div class="lol-empty">
+          <i data-lucide="swords"></i>
+          <div>상단 [새로고침] 버튼을 눌러 조회하세요</div>
+          <div class="lol-empty-sub">기준 계정: 제일님#ryumost · 버튼 클릭 시에만 조회</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FC 온라인 수수료 계산기 모달 -->
+  <div class="modal-backdrop" id="feeModal" onclick="if (event.target === this) closeFeeModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title"><i data-lucide="calculator"></i><span>FC 온라인 수수료 계산기</span></div>
+        <button class="modal-close" onclick="closeFeeModal()"><i data-lucide="x"></i></button>
+      </div>
+
+      <div class="fee-input-wrap">
+        <div class="fee-label">
+          <span>판매 금액 (BP)</span>
+          <span class="fee-korean-preview" id="feeKoreanPreview">0 BP</span>
+        </div>
+        <input type="text" inputmode="numeric" id="feePriceInput" class="fee-input" placeholder="0" oninput="onFeeInput(this)" />
+        <div class="fee-unit-row">
+          <button class="fee-unit-btn" onclick="addFeeAmount(10000000)">+1000만</button>
+          <button class="fee-unit-btn" onclick="addFeeAmount(100000000)">+1억</button>
+          <button class="fee-unit-btn" onclick="addFeeAmount(1000000000)">+10억</button>
+          <button class="fee-unit-btn" onclick="addFeeAmount(10000000000)">+100억</button>
+          <button class="fee-unit-btn" onclick="addFeeAmount(100000000000)">+1000억</button>
+          <button class="fee-unit-btn clear" onclick="clearFeeAmount()">초기화</button>
+        </div>
+      </div>
+
+      <div class="fee-options">
+        <div class="fee-check-row">
+          <label class="fee-check">
+            <input type="checkbox" id="feeTopClass" onchange="calcFee()" />
+            <span>TOP 클래스 (20%)</span>
+          </label>
+          <label class="fee-check">
+            <input type="checkbox" id="feePcBang" onchange="calcFee()" />
+            <span>PC방 (30%)</span>
+          </label>
+        </div>
+        <div class="fee-label"><span>수수료 할인 쿠폰</span></div>
+        <div class="fee-coupon-row">
+          <button class="fee-coupon-btn active" data-coupon="0" onclick="setCoupon(0)">없음</button>
+          <button class="fee-coupon-btn" data-coupon="30" onclick="setCoupon(30)">30%</button>
+          <button class="fee-coupon-btn" data-coupon="40" onclick="setCoupon(40)">40%</button>
+          <button class="fee-coupon-btn" data-coupon="50" onclick="setCoupon(50)">50%</button>
+        </div>
+      </div>
+
+      <div class="fee-result-box">
+        <div class="fee-res-line"><span>기본 수수료 (40%)</span><span id="feeBaseText">0 BP</span></div>
+        <div class="fee-res-line"><span>할인 금액 (<span id="feeDiscRateText">0</span>% 할인)</span><span id="feeDiscText">-0 BP</span></div>
+        <div class="fee-res-line"><span>최종 수수료</span><span id="feeFinalText">0 BP</span></div>
+        <div class="fee-res-net">
+          <span class="fee-res-net-label">최종 실수령액</span>
+          <span class="fee-res-net-val" id="feeNetText">0 BP</span>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -912,12 +1618,236 @@ function resizeCanvas() {
       ring.addEventListener("animationend", () => ring.remove(), { once: true });
     }
 
+    // 상단 토스트 알림
+    let toastTimer = null;
+    function showToast(message, isError = false) {
+      const toast = document.getElementById("topToast");
+      const text = document.getElementById("topToastText");
+      const icon = document.getElementById("topToastIcon");
+      text.textContent = message;
+      toast.classList.toggle("error", isError);
+      icon.innerHTML = `<i data-lucide="${isError ? 'alert-circle' : 'sparkles'}"></i>`;
+      lucide.createIcons();
+      toast.classList.remove("show");
+      void toast.offsetWidth;
+      toast.classList.add("show");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+      }, 2200);
+    }
+
+    // 페이지 전환 (메인 / 게임 / 롤 인게임)
+    function switchPage(page) {
+      document.querySelectorAll(".page-tab-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.page === page);
+      });
+      document.querySelectorAll(".page-panel").forEach((panel) => {
+        panel.classList.toggle("active", panel.id === `page-${page}`);
+      });
+      const names = { main: "메인", game: "게임", lol: "롤 인게임" };
+      showToast(`${names[page] || page} 페이지로 이동했습니다.`);
+    }
+
+    // FC 온라인 수수료 계산기 모달
+    let currentFeeCoupon = 0;
+    function openFeeModal() {
+      document.getElementById("feeModal").classList.add("open");
+      calcFee();
+      showToast("FC 온라인 수수료 계산기를 열었습니다.");
+    }
+    function closeFeeModal() {
+      document.getElementById("feeModal").classList.remove("open");
+    }
+    function getFeePriceValue() {
+      const raw = document.getElementById("feePriceInput").value.replace(/[^\d]/g, "");
+      return raw ? parseInt(raw, 10) : 0;
+    }
+    function setFeePriceValue(val) {
+      const input = document.getElementById("feePriceInput");
+      input.value = val > 0 ? val.toLocaleString("ko-KR") : "";
+      calcFee();
+    }
+    function onFeeInput(el) {
+      const digits = el.value.replace(/[^\d]/g, "");
+      el.value = digits ? parseInt(digits, 10).toLocaleString("ko-KR") : "";
+      calcFee();
+    }
+    function addFeeAmount(delta) {
+      setFeePriceValue(getFeePriceValue() + delta);
+    }
+    function clearFeeAmount() {
+      setFeePriceValue(0);
+    }
+    function setCoupon(pct) {
+      currentFeeCoupon = pct;
+      document.querySelectorAll(".fee-coupon-btn").forEach((b) => {
+        b.classList.toggle("active", parseInt(b.dataset.coupon, 10) === pct);
+      });
+      calcFee();
+    }
+    function formatKoreanBP(num) {
+      if (!num || num <= 0) return "0 BP";
+      const eok = Math.floor(num / 100000000);
+      const man = Math.floor((num % 100000000) / 10000);
+      const rest = num % 10000;
+      const parts = [];
+      if (eok > 0) parts.push(`${eok.toLocaleString("ko-KR")}억`);
+      if (man > 0) parts.push(`${man.toLocaleString("ko-KR")}만`);
+      if (rest > 0 && eok === 0) parts.push(`${rest.toLocaleString("ko-KR")}`);
+      return `${parts.join(" ")} BP`;
+    }
+    function calcFee() {
+      const price = getFeePriceValue();
+      const top = document.getElementById("feeTopClass").checked ? 20 : 0;
+      const pc = document.getElementById("feePcBang").checked ? 30 : 0;
+      const discRate = Math.min(100, top + pc + currentFeeCoupon);
+
+      const baseFee = Math.floor(price * 0.4);
+      const discAmt = Math.floor(baseFee * (discRate / 100));
+      const finalFee = Math.max(0, baseFee - discAmt);
+      const net = Math.max(0, price - finalFee);
+
+      document.getElementById("feeKoreanPreview").textContent = formatKoreanBP(price);
+      document.getElementById("feeBaseText").textContent = `${baseFee.toLocaleString("ko-KR")} BP`;
+      document.getElementById("feeDiscRateText").textContent = discRate;
+      document.getElementById("feeDiscText").textContent = `-${discAmt.toLocaleString("ko-KR")} BP`;
+      document.getElementById("feeFinalText").textContent = `${finalFee.toLocaleString("ko-KR")} BP`;
+      document.getElementById("feeNetText").textContent = formatKoreanBP(net);
+    }
+
+    // 3페이지: 롤 인게임 정보 (On-Demand)
+    let lastEnemies = [];
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+    function renderLolTeamColumn(title, cls, players) {
+      const rows = players.map((p) => `
+        <div class="lol-player-row ${p.is_me ? "is-me" : ""}" onclick="openOpggPlayer('${escapeHtml(p.opgg_url)}', '${escapeHtml(p.name)}')">
+          <div class="lol-p-left">
+            <div class="lol-p-champ">${escapeHtml(p.champion)}${p.is_me ? " ★" : ""}</div>
+            <div class="lol-p-name">${escapeHtml(p.name)}</div>
+          </div>
+          <div class="lol-p-right">
+            <div class="lol-p-tier">${escapeHtml(p.current_tier)}</div>
+            <div class="lol-p-prev">전시즌 ${escapeHtml(p.prev_tier)}</div>
+          </div>
+        </div>
+      `).join("");
+      return `
+        <div class="lol-team-col">
+          <div class="lol-team-title ${cls}">
+            <span>${title}</span>
+            <span>${players.length}명</span>
+          </div>
+          ${rows}
+        </div>
+      `;
+    }
+    function openOpggPlayer(url, name) {
+      if (!url) return;
+      window.open(url, "_blank", "noopener");
+      showToast(`${name} OP.GG 전적 페이지를 열었습니다.`);
+    }
+    function openEnemyMultisearch() {
+      if (!lastEnemies.length) return;
+      const summoners = lastEnemies.map((p) => encodeURIComponent(p.name)).join(",");
+      const url = `https://www.op.gg/multisearch/kr?summoners=${summoners}`;
+      window.open(url, "_blank", "noopener");
+      showToast("적팀 5명 OP.GG 멀티서치를 열었습니다.");
+    }
+    async function fetchLolIngame() {
+      const badge = document.getElementById("lolPhaseBadge");
+      const body = document.getElementById("lolBody");
+      const multiBtn = document.getElementById("enemyMultiBtn");
+      const refreshBtn = document.getElementById("lolRefreshBtn");
+
+      refreshBtn.disabled = true;
+      badge.classList.remove("ingame");
+      badge.textContent = "조회 중...";
+      showToast("롤 인게임 정보를 조회하는 중...");
+
+      try {
+        const res = await fetch(`/api/lol/ingame?t=${Date.now()}`);
+        const d = await res.json();
+
+        if (!d.ok) {
+          lastEnemies = [];
+          multiBtn.disabled = true;
+          badge.textContent = d.status === "not_running" ? "클라이언트 꺼짐" : (d.phase || "대기 중");
+          body.innerHTML = `
+            <div class="lol-empty">
+              <i data-lucide="info"></i>
+              <div>${escapeHtml(d.message || "정보를 불러올 수 없습니다")}</div>
+              <div class="lol-empty-sub">게임 시작 후 다시 [새로고침]을 눌러주세요</div>
+            </div>
+          `;
+          lucide.createIcons();
+          showToast(d.message || "진행 중인 게임이 없습니다.", true);
+          return;
+        }
+
+        lastEnemies = d.enemies || [];
+        multiBtn.disabled = lastEnemies.length === 0;
+        badge.classList.add("ingame");
+        badge.textContent = d.phase || "인게임";
+
+        body.innerHTML = `
+          <div class="lol-teams">
+            ${renderLolTeamColumn("아군", "ally", d.allies || [])}
+            ${renderLolTeamColumn("적군", "enemy", d.enemies || [])}
+          </div>
+        `;
+        showToast("롤 인게임 정보를 갱신했습니다.");
+      } catch (e) {
+        lastEnemies = [];
+        multiBtn.disabled = true;
+        badge.textContent = "오류";
+        body.innerHTML = `
+          <div class="lol-empty">
+            <i data-lucide="alert-circle"></i>
+            <div>서버와 통신할 수 없습니다</div>
+          </div>
+        `;
+        lucide.createIcons();
+        showToast("인게임 정보 조회에 실패했습니다.", true);
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
     // 모든 버튼에 즉각적인 터치/클릭 울림 연결
     document.addEventListener("pointerdown", (e) => {
-      const btn = e.target.closest(".deck-btn, .media-btn, .refresh-btn");
+      const btn = e.target.closest(".deck-btn, .media-btn, .refresh-btn, .lol-action-btn");
       if (!btn) return;
       triggerButtonWave(btn, e.clientX, e.clientY);
     });
+
+    const ACTION_TOAST_MAP = {
+      mic_mute: "마이크 음소거를 전환했습니다.",
+      vol_mute: "스피커 음소거를 전환했습니다.",
+      audio_output: "오디오 출력 장치를 변경했습니다.",
+      media_prev: "이전 곡으로 이동했습니다.",
+      media_play_pause: "미디어 재생/일시정지를 눌렀습니다.",
+      media_next: "다음 곡으로 이동했습니다.",
+      open_notepad: "메모장(notepad.exe)을 실행했습니다.",
+      open_calc: "계산기(calc.exe)를 실행했습니다.",
+      screenshot: "스크린샷 캡처(Win+Shift+S)를 실행했습니다.",
+      open_discord: "디스코드를 열었습니다.",
+      open_kakao: "카카오톡을 열었습니다.",
+      open_youtube: "유튜브를 열었습니다.",
+      open_stove: "로아 클라이언트(STOVE)를 실행했습니다.",
+      open_loainven: "로아 인벤을 열었습니다.",
+      open_loawa: "로아와를 열었습니다.",
+      open_fconline: "FC 온라인 공홈을 열었습니다.",
+      open_fifainven: "FC 온라인 인벤을 열었습니다.",
+      open_lol: "롤 클라이언트(Riot Client)를 실행했습니다.",
+      open_opgg: "OP.GG를 열었습니다.",
+    };
 
     // 버튼 액션 요청
     async function doAction(action) {
@@ -931,14 +1861,20 @@ function resizeCanvas() {
             void activeBtn.offsetWidth;
             activeBtn.classList.add("btn-error-pulse");
           }
+          showToast(data.error || "요청을 실행하지 못했습니다.", true);
           return;
         }
         if (action === "mic_mute" && typeof data.muted === "boolean") {
           updateMicUI(data.muted);
+          showToast(data.muted ? "마이크를 음소거했습니다." : "마이크 음소거를 해제했습니다.");
         } else if (action === "vol_mute" && typeof data.muted === "boolean") {
           updateSpkUI(data.muted);
+          showToast(data.muted ? "스피커를 음소거했습니다." : "스피커 음소거를 해제했습니다.");
         } else if (action === "audio_output" && data.device) {
           document.getElementById("audioDevice").textContent = data.device;
+          showToast(`출력 장치 변경: ${data.device}`);
+        } else {
+          showToast(ACTION_TOAST_MAP[action] || `${action} 실행 완료`);
         }
       } catch (e) {
         console.error(e);
@@ -947,6 +1883,7 @@ function resizeCanvas() {
           void activeBtn.offsetWidth;
           activeBtn.classList.add("btn-error-pulse");
         }
+        showToast("PC 서버와 연결할 수 없습니다.", true);
       }
     }
 
