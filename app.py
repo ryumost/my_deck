@@ -903,7 +903,17 @@ def do_action(action):
             if not _bring_window_to_front(["STOVE", "스토브"]):
                 stove_path = _get_stove_path()
                 if stove_path:
-                    subprocess.Popen([stove_path])
+                    try:
+                        subprocess.Popen([stove_path], cwd=os.path.dirname(stove_path))
+                    except OSError as e:
+                        if getattr(e, "winerror", None) == 740:
+                            ret = ctypes.windll.shell32.ShellExecuteW(
+                                None, "runas", stove_path, None, os.path.dirname(stove_path), 1
+                            )
+                            if ret <= 32:
+                                return jsonify({"ok": False, "error": f"STOVE 관리자 권한 실행 실패 (코드 {ret})"}), 500
+                        else:
+                            raise
                 else:
                     return jsonify({"ok": False, "error": "STOVE 클라이언트를 찾을 수 없습니다"}), 404
             return jsonify({"ok": True})
@@ -928,11 +938,18 @@ def do_action(action):
             if not _bring_window_to_front(["League of Legends", "Riot Client", "라이엇 클라이언트"]):
                 riot_path = _get_riot_client_path()
                 if riot_path:
-                    subprocess.Popen([
-                        riot_path,
-                        "--launch-product=league_of_legends",
-                        "--launch-patchline=live",
-                    ])
+                    args = ["--launch-product=league_of_legends", "--launch-patchline=live"]
+                    try:
+                        subprocess.Popen([riot_path] + args, cwd=os.path.dirname(riot_path))
+                    except OSError as e:
+                        if getattr(e, "winerror", None) == 740:
+                            ret = ctypes.windll.shell32.ShellExecuteW(
+                                None, "runas", riot_path, " ".join(args), os.path.dirname(riot_path), 1
+                            )
+                            if ret <= 32:
+                                return jsonify({"ok": False, "error": f"라이엇 클라이언트 실행 실패 (코드 {ret})"}), 500
+                        else:
+                            raise
                 else:
                     return jsonify({"ok": False, "error": "라이엇 클라이언트를 찾을 수 없습니다"}), 404
             return jsonify({"ok": True})
