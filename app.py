@@ -131,41 +131,81 @@ def get_local_ip():
         return "127.0.0.1"
 
 
-def _bring_window_to_front(keywords):
-    """제목에 keywords 중 하나가 포함된 창이 켜져 있으면 최소화 해제 후 최상단으로 올림"""
+def _bring_window_to_front(keywords, process_names=None):
+    """제목에 keywords 중 하나가 포함되거나 process_names에 해당하는 실행 중인 창을 최상단으로 올림 (트레이/최소화 포함)"""
     user32 = ctypes.windll.user32
-    found_hwnds = []
+    target_pids = set()
+    if process_names:
+        lower_names = {n.lower() for n in process_names}
+        for proc in psutil.process_iter(["pid", "name"]):
+            try:
+                if (proc.info.get("name") or "").lower() in lower_names:
+                    target_pids.add(proc.info["pid"])
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+
+    visible_hwnds = []
+    hidden_hwnds = []
 
     def enum_cb(hwnd, lparam):
-        if user32.IsWindowVisible(hwnd):
-            length = user32.GetWindowTextLengthW(hwnd)
-            if length > 0:
-                buf = ctypes.create_unicode_buffer(length + 1)
-                user32.GetWindowTextW(hwnd, buf, length + 1)
-                title = buf.value
-                for kw in keywords:
-                    if kw.lower() in title.lower():
-                        found_hwnds.append(hwnd)
-                        break
+        length = user32.GetWindowTextLengthW(hwnd)
+        title = ""
+        if length > 0:
+            buf = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buf, length + 1)
+            title = buf.value
+
+        matched = False
+        if title:
+            title_lower = title.lower()
+            for kw in keywords:
+                if kw.lower() in title_lower:
+                    matched = True
+                    break
+
+        if not matched and target_pids:
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if pid.value in target_pids and title:
+                matched = True
+
+        if matched:
+            if user32.IsWindowVisible(hwnd):
+                visible_hwnds.append(hwnd)
+            else:
+                hidden_hwnds.append(hwnd)
         return True
 
     WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
     user32.EnumWindows(WNDENUMPROC(enum_cb), 0)
 
-    if not found_hwnds:
+    candidates = visible_hwnds or hidden_hwnds
+    if not candidates:
         return False
 
-    hwnd = found_hwnds[0]
+    hwnd = candidates[0]
     SW_RESTORE = 9
-    if user32.IsIconic(hwnd):
+    SW_SHOW = 5
+    if user32.IsIconic(hwnd) or not user32.IsWindowVisible(hwnd):
         user32.ShowWindow(hwnd, SW_RESTORE)
     else:
-        user32.ShowWindow(hwnd, 5)  # SW_SHOW
+        user32.ShowWindow(hwnd, SW_SHOW)
 
     user32.keybd_event(0x12, 0, 0, 0)  # Alt down
     user32.SetForegroundWindow(hwnd)
     user32.keybd_event(0x12, 0, 2, 0)  # Alt up
     return True
+
+
+def _is_process_running(process_names):
+    lower_names = {n.lower() for n in process_names}
+    for proc in psutil.process_iter(["name"]):
+        try:
+            if (proc.info.get("name") or "").lower() in lower_names:
+                return True
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+    return False
 
 
 def _load_audio_state_via_svv():
@@ -900,22 +940,25 @@ def do_action(action):
             return jsonify({"ok": True})
 
         elif action == "open_stove":
-            if not _bring_window_to_front(["STOVE", "스토브"]):
-                stove_path = _get_stove_path()
-                if stove_path:
-                    try:
-                        subprocess.Popen([stove_path], cwd=os.path.dirname(stove_path))
-                    except OSError as e:
-                        if getattr(e, "winerror", None) == 740:
-                            ret = ctypes.windll.shell32.ShellExecuteW(
-                                None, "runas", stove_path, None, os.path.dirname(stove_path), 1
-                            )
-                            if ret <= 32:
-                                return jsonify({"ok": False, "error": f"STOVE 관리자 권한 실행 실패 (코드 {ret})"}), 500
-                        else:
-                            raise
-                else:
-                    return jsonify({"ok": False, "error": "STOVE 클라이언트를 찾을 수 없습니다"}), 404
+            if _bring_window_to_front(["STOVE", "스토브"], process_names=["stove.exe"]):
+                return jsonify({"ok": True, "already_running": True})
+            if _is_process_running(["stove.exe"]):
+                return jsonify({"ok": True, "already_running": True, "message": "STOVE가 이미 실행 중입니다 (트레이 확인)"})
+            stove_path = _get_stove_path()
+            if stove_path:
+                try:
+                    subprocess.Popen([stove_path], cwd=os.path.dirname(stove_path))
+                except OSError as e:
+                    if getattr(e, "winerror", None) == 740:
+                        ret = ctypes.windll.shell32.ShellExecuteW(
+                            None, "runas", stove_path, None, os.path.dirname(stove_path), 1
+                        )
+                        if ret <= 32:
+                            return jsonify({"ok": False, "error": f"STOVE 관리자 권한 실행 실패 (코드 {ret})"}), 500
+                    else:
+                        raise
+            else:
+                return jsonify({"ok": False, "error": "STOVE 클라이언트를 찾을 수 없습니다"}), 404
             return jsonify({"ok": True})
 
         elif action == "open_loainven":
