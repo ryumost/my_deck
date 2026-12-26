@@ -870,6 +870,43 @@ def get_stats():
     })
 
 
+async def _control_media_async(cmd):
+    """윈도우 SMTC 세션에 직접 재생/일시정지/이전/다음 명령 전송 (최상단 프로그램/게임/관리자 권한 무관)"""
+    if not HAS_WINSDK:
+        return False
+    try:
+        sessions = await MediaManager.request_async()
+        target = sessions.get_current_session()
+        if not target:
+            all_sessions = list(sessions.get_sessions() or [])
+            if all_sessions:
+                target = all_sessions[0]
+        if not target:
+            return False
+
+        if cmd == "play_pause":
+            return bool(await target.try_toggle_play_pause_async())
+        elif cmd == "next":
+            return bool(await target.try_skip_next_async())
+        elif cmd == "prev":
+            return bool(await target.try_skip_previous_async())
+        return False
+    except Exception:
+        return False
+
+
+def _control_media(cmd, fallback_key):
+    ok = False
+    if HAS_WINSDK:
+        try:
+            ok = asyncio.run(_control_media_async(cmd))
+        except Exception:
+            ok = False
+    if not ok:
+        pyautogui.press(fallback_key)
+    return True
+
+
 @app.route("/api/action/<action>", methods=["POST"])
 def do_action(action):
     try:
@@ -890,15 +927,15 @@ def do_action(action):
             return jsonify({"ok": True, "device": device})
 
         elif action == "media_prev":
-            pyautogui.press("prevtrack")
+            _control_media("prev", "prevtrack")
             return jsonify({"ok": True})
 
         elif action == "media_play_pause":
-            pyautogui.press("playpause")
+            _control_media("play_pause", "playpause")
             return jsonify({"ok": True})
 
         elif action == "media_next":
-            pyautogui.press("nexttrack")
+            _control_media("next", "nexttrack")
             return jsonify({"ok": True})
 
         elif action == "open_notepad":
