@@ -1411,32 +1411,42 @@ def _fetch_opgg_build(slug, mode):
     url = f"{base_url}/build"
     txt = _fetch_opgg_rsc_text(url, timeout=10)
 
-    # 1) 추천 증강 (아이콘 + 이름 + 가능하면 픽률/승률)
+    # 1) 추천 증강 (아이콘 + 이름 + 가능하면 픽률/승률, 최대 12개)
     augments = []
     seen_aug = set()
-    for m in re.finditer(
-        r'"name":"([^"]+)"[^}]{0,120}"image_url":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*augment[^"]*\.png(?:\?[^"]*)?)"(?:[^}]{0,120}"pick_rate":([\d\.]+))?(?:[^}]{0,120}"win_rate":([\d\.]+))?',
-        txt,
-        re.I,
-    ):
-        alt, img = m.group(1), m.group(2)
-        if alt not in seen_aug:
-            seen_aug.add(alt)
-            augments.append({
-                "name": alt,
-                "icon": img,
-                "pick_rate": round(float(m.group(3)), 1) if m.group(3) else None,
-                "win_rate": round(float(m.group(4)), 1) if m.group(4) else None,
-            })
-    for m in re.finditer(
-        r'"src":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*augment[^"]*\.png(?:\?[^"]*)?)"[^}]{0,140}"alt":"([^"]+)"',
-        txt,
-        re.I,
-    ):
-        img, alt = m.group(1), m.group(2)
-        if alt not in seen_aug:
-            seen_aug.add(alt)
-            augments.append({"name": alt, "icon": img, "pick_rate": None, "win_rate": None})
+
+    def _collect_augs(src_txt):
+        for m in re.finditer(
+            r'"name":"([^"]+)"[^}]{0,120}"image_url":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*augment[^"]*\.png(?:\?[^"]*)?)"(?:[^}]{0,120}"pick_rate":([\d\.]+))?(?:[^}]{0,120}"win_rate":([\d\.]+))?',
+            src_txt,
+            re.I,
+        ):
+            alt, img = m.group(1), m.group(2)
+            if alt not in seen_aug:
+                seen_aug.add(alt)
+                augments.append({
+                    "name": alt,
+                    "icon": img,
+                    "pick_rate": round(float(m.group(3)), 1) if m.group(3) else None,
+                    "win_rate": round(float(m.group(4)), 1) if m.group(4) else None,
+                })
+        for m in re.finditer(
+            r'"src":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*augment[^"]*\.png(?:\?[^"]*)?)"[^}]{0,140}"alt":"([^"]+)"',
+            src_txt,
+            re.I,
+        ):
+            img, alt = m.group(1), m.group(2)
+            if alt not in seen_aug:
+                seen_aug.add(alt)
+                augments.append({"name": alt, "icon": img, "pick_rate": None, "win_rate": None})
+
+    _collect_augs(txt)
+    if mode in ("arena", "aram-mayhem") and len(augments) < 12:
+        try:
+            aug_txt = _fetch_opgg_rsc_text(f"{base_url}/augments", timeout=8)
+            _collect_augs(aug_txt)
+        except Exception:
+            pass
 
     # 2) 개별 아이템 선택률/승률 (/items 페이지 우선, 없으면 /build 폴백)
     items_list = []
@@ -1461,7 +1471,7 @@ def _fetch_opgg_build(slug, mode):
     result = {
         "url": url,
         "champ_icon": champ_img,
-        "augments": augments[:8],
+        "augments": augments[:12],
         "items": items_list[:8],
     }
     _opgg_build_cache[cache_key] = (now, result)
