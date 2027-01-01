@@ -1191,6 +1191,51 @@
       display: block;
     }
 
+    /* 2페이지 내부 모드 스위치 (OP.GG 빌드 / 로아 숙제) */
+    .p2-switch {
+      display: inline-flex;
+      background: #12141a;
+      border: 1px solid #2a2e38;
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .p2-switch-btn {
+      height: 28px;
+      padding: 0 11px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #a1a1aa;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .p2-switch-btn.active {
+      background: #272c37;
+      color: #f4f4f5;
+    }
+    .loacheck-wrap {
+      flex: 1;
+      min-height: 0;
+      display: none;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #262930;
+      background: #0f1116;
+    }
+    .loacheck-wrap.active {
+      display: flex;
+    }
+    .loacheck-iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #0f1116;
+    }
+
     /* FC 온라인 수수료 계산기 모달 */
     .modal-backdrop {
       position: fixed;
@@ -1633,20 +1678,32 @@
     </div> <!-- /.dual-grid-wrap -->
   </div>
 
-  <!-- 2페이지: OP.GG 모드별 추천 증강 / 아이템 (On-Demand) -->
+  <!-- 2페이지: OP.GG 모드별 추천 증강 / 아이템 + 로아체크 주간 숙제 -->
   <div class="page-panel" id="page-lol">
     <div class="lol-panel">
       <div class="lol-header">
         <div class="lol-header-left">
+          <div class="p2-switch" role="tablist">
+            <button class="p2-switch-btn active" id="p2TabOpgg" onclick="switchPage2Mode('opgg')">OP.GG 빌드</button>
+            <button class="p2-switch-btn" id="p2TabLoa" onclick="switchPage2Mode('loacheck')">로아 숙제</button>
+          </div>
           <img id="lolChampThumb" class="lol-champ-thumb" alt="champion" />
-          <span class="lol-title" id="lolBuildTitle">OP.GG 추천 빌드</span>
+          <span class="lol-title" id="lolBuildTitle" style="font-size:14px;"></span>
           <span class="lol-phase-badge" id="lolPhaseBadge">대기 중</span>
         </div>
-        <div class="lol-actions">
+        <div class="lol-actions" id="p2ActionsOpgg">
           <button class="lol-action-btn enemy-search" id="openOpggBuildBtn" onclick="openCurrentOpggBuild()" disabled>
             <i data-lucide="external-link"></i><span>OP.GG 열기</span>
           </button>
           <button class="lol-action-btn refresh-lol" id="lolRefreshBtn" onclick="fetchLolBuild()">
+            <i data-lucide="refresh-cw"></i><span>새로고침</span>
+          </button>
+        </div>
+        <div class="lol-actions" id="p2ActionsLoa" style="display:none;">
+          <button class="lol-action-btn enemy-search" onclick="window.open('https://loacheck.com/my-tasks/', '_blank', 'noopener'); showToast('로아체크를 새 창으로 열었습니다.');">
+            <i data-lucide="external-link"></i><span>새 창 열기</span>
+          </button>
+          <button class="lol-action-btn refresh-lol" onclick="reloadLoaCheck()">
             <i data-lucide="refresh-cw"></i><span>새로고침</span>
           </button>
         </div>
@@ -1658,6 +1715,16 @@
           <div>상단 [새로고침]을 눌러 현재 모드 추천 빌드를 불러오세요</div>
           <div class="lol-empty-sub">협곡 · 칼바람 · 칼바람 아수라장 · 아레나 자동 감지 (챔피언 선택/인게임)</div>
         </div>
+      </div>
+
+      <div class="loacheck-wrap" id="loaCheckWrap">
+        <iframe
+          id="loaCheckFrame"
+          class="loacheck-iframe"
+          data-src="https://loacheck.com/my-tasks/"
+          title="로아체크 주간 숙제"
+          allow="clipboard-read; clipboard-write"
+        ></iframe>
       </div>
     </div>
   </div>
@@ -2032,6 +2099,38 @@ function resizeCanvas() {
       document.getElementById("feeDiscText").textContent = `-${discAmt.toLocaleString("ko-KR")} BP`;
       document.getElementById("feeFinalText").textContent = `${finalFee.toLocaleString("ko-KR")} BP`;
       document.getElementById("feeNetText").textContent = formatKoreanBP(net);
+    }
+
+    // 2페이지 내부 탭 전환 (OP.GG 빌드 <-> 로아체크 주간 숙제)
+    let loaCheckLoaded = false;
+    function switchPage2Mode(mode) {
+      const isLoa = mode === "loacheck";
+      document.getElementById("p2TabOpgg").classList.toggle("active", !isLoa);
+      document.getElementById("p2TabLoa").classList.toggle("active", isLoa);
+      document.getElementById("p2ActionsOpgg").style.display = isLoa ? "none" : "flex";
+      document.getElementById("p2ActionsLoa").style.display = isLoa ? "flex" : "none";
+      document.getElementById("lolBody").style.display = isLoa ? "none" : "flex";
+      document.getElementById("lolPhaseBadge").style.display = isLoa ? "none" : "inline-block";
+      document.getElementById("lolBuildTitle").style.display = isLoa ? "none" : "inline";
+      if (isLoa) document.getElementById("lolChampThumb").style.display = "none";
+      else if (document.getElementById("lolChampThumb").classList.contains("show")) {
+        document.getElementById("lolChampThumb").style.display = "block";
+      }
+
+      const wrap = document.getElementById("loaCheckWrap");
+      wrap.classList.toggle("active", isLoa);
+      if (isLoa && !loaCheckLoaded) {
+        const frame = document.getElementById("loaCheckFrame");
+        frame.src = frame.dataset.src;
+        loaCheckLoaded = true;
+      }
+      showToast(isLoa ? "로아체크 주간 숙제를 열었습니다." : "OP.GG 추천 빌드로 전환했습니다.");
+    }
+    function reloadLoaCheck() {
+      const frame = document.getElementById("loaCheckFrame");
+      frame.src = frame.dataset.src;
+      loaCheckLoaded = true;
+      showToast("로아체크 화면을 새로고침했습니다.");
     }
 
     // 2페이지: OP.GG 게임 모드별 추천 증강 / 아이템 (On-Demand)
