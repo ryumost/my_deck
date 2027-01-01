@@ -1187,12 +1187,20 @@ def do_action(action):
             webbrowser.open("https://loawa.com/")
             return jsonify({"ok": True})
 
+        elif action == "open_lopec":
+            webbrowser.open("https://lopec.kr/")
+            return jsonify({"ok": True})
+
         elif action == "open_fconline":
             webbrowser.open("https://fconline.nexon.com/")
             return jsonify({"ok": True})
 
         elif action == "open_fifainven":
             webbrowser.open("https://fconline.inven.co.kr/")
+            return jsonify({"ok": True})
+
+        elif action == "open_fcinfo":
+            webbrowser.open("https://fc-info.com/")
             return jsonify({"ok": True})
 
         elif action == "open_lol":
