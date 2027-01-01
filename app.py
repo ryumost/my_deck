@@ -1366,11 +1366,12 @@ def _fetch_opgg_build(slug, mode):
                 rows.append({"items": items})
         return rows
 
-    # 3) 챔피언 초상화 (있으면 추출)
+    # 3) 챔피언 초상화 (해당 슬러그와 일치하는 이미지 우선)
     champ_img = None
     cm = re.search(
-        r'https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*/champion/[A-Za-z0-9]+\.png',
+        rf'https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*/champion/{re.escape(slug)}\.png',
         txt,
+        re.I,
     )
     if cm:
         champ_img = cm.group(0)
