@@ -51,7 +51,11 @@ if getattr(sys, "frozen", False):
 else:
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"))
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, "templates"),
+    static_folder=os.path.join(BASE_DIR, "static"),
+)
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 SOUND_VOLUME_VIEW_PATH = os.path.join(BASE_DIR, "SoundVolumeView.exe")
 HEADSET_CACHE_PATH = os.path.join(BASE_DIR, "headset_battery_cache.json")

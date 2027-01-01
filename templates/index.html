@@ -519,6 +519,13 @@
       height: 24px;
       stroke-width: 1.8;
     }
+    .deck-btn .btn-brand-icon {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      border-radius: 7px;
+      display: block;
+    }
     .deck-btn .btn-label {
       font-size: 13px;
       font-weight: 700;
@@ -1365,12 +1372,12 @@
       </button>
 
       <button class="deck-btn color-indigo" onclick="doAction('open_discord')">
-        <span class="btn-icon"><i data-lucide="message-square"></i></span>
+        <span class="btn-icon"><img src="/static/icons/discord.png" class="btn-brand-icon" alt="Discord" /></span>
         <span class="btn-label">디스코드</span>
       </button>
 
       <button class="deck-btn color-amber" onclick="doAction('open_kakao')">
-        <span class="btn-icon"><i data-lucide="message-circle"></i></span>
+        <span class="btn-icon"><img src="/static/icons/kakao.png" class="btn-brand-icon" alt="KakaoTalk" /></span>
         <span class="btn-label">카카오톡</span>
       </button>
 
@@ -1389,21 +1396,21 @@
       <!-- 1행: 로스트아크 -->
       <button class="deck-btn color-amber" onclick="doAction('open_stove')">
         <span class="btn-tag">로아</span>
-        <span class="btn-icon"><i data-lucide="flame"></i></span>
+        <span class="btn-icon"><img src="/static/icons/stove.png" class="btn-brand-icon" alt="STOVE" /></span>
         <span class="btn-label">로아 클라이언트</span>
         <span class="btn-sub">STOVE 실행</span>
       </button>
 
       <button class="deck-btn color-amber" onclick="doAction('open_loainven')">
         <span class="btn-tag">로아</span>
-        <span class="btn-icon"><i data-lucide="book-open"></i></span>
+        <span class="btn-icon"><img src="/static/icons/loainven.png" class="btn-brand-icon" alt="로아 인벤" /></span>
         <span class="btn-label">로아 인벤</span>
         <span class="btn-sub">lostark.inven.co.kr</span>
       </button>
 
       <button class="deck-btn color-purple" onclick="doAction('open_lopec')">
         <span class="btn-tag">로아</span>
-        <span class="btn-icon"><i data-lucide="search"></i></span>
+        <span class="btn-icon"><img src="/static/icons/lopec.png" class="btn-brand-icon" alt="로펙" /></span>
         <span class="btn-label">로펙</span>
         <span class="btn-sub">lopec.kr</span>
       </button>
@@ -1411,21 +1418,21 @@
       <!-- 2행: FC 온라인 / 피파 -->
       <button class="deck-btn color-green" onclick="doAction('open_fconline')">
         <span class="btn-tag">FC</span>
-        <span class="btn-icon"><i data-lucide="trophy"></i></span>
+        <span class="btn-icon"><img src="/static/icons/fconline.png" class="btn-brand-icon" alt="FC 온라인" /></span>
         <span class="btn-label">피파 사이트</span>
         <span class="btn-sub">fconline.nexon.com</span>
       </button>
 
       <button class="deck-btn color-green" onclick="doAction('open_fifainven')">
         <span class="btn-tag">FC</span>
-        <span class="btn-icon"><i data-lucide="newspaper"></i></span>
+        <span class="btn-icon"><img src="/static/icons/fifainven.png" class="btn-brand-icon" alt="피파 인벤" /></span>
         <span class="btn-label">피파 인벤</span>
         <span class="btn-sub">fconline.inven.co.kr</span>
       </button>
 
       <button class="deck-btn color-cyan" onclick="doAction('open_fcinfo')">
         <span class="btn-tag">FC</span>
-        <span class="btn-icon"><i data-lucide="database"></i></span>
+        <span class="btn-icon"><img src="/static/icons/fcinfo.png" class="btn-brand-icon" alt="FC INFO" /></span>
         <span class="btn-label">FC INFO</span>
         <span class="btn-sub">fc-info.com</span>
       </button>
@@ -1433,14 +1440,14 @@
       <!-- 3행: 리그 오브 레전드 -->
       <button class="deck-btn color-blue" onclick="doAction('open_lol')">
         <span class="btn-tag">LoL</span>
-        <span class="btn-icon"><i data-lucide="shield"></i></span>
+        <span class="btn-icon"><img src="/static/icons/lol.png" class="btn-brand-icon" alt="League of Legends" /></span>
         <span class="btn-label">롤 클라이언트</span>
         <span class="btn-sub">Riot Client 실행</span>
       </button>
 
       <button class="deck-btn color-indigo" onclick="doAction('open_opgg')">
         <span class="btn-tag">LoL</span>
-        <span class="btn-icon"><i data-lucide="bar-chart-3"></i></span>
+        <span class="btn-icon"><img src="/static/icons/opgg.png" class="btn-brand-icon" alt="OP.GG" /></span>
         <span class="btn-label">OP.GG</span>
         <span class="btn-sub">www.op.gg</span>
       </button>
