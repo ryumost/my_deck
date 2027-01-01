@@ -996,6 +996,117 @@
       white-space: nowrap;
     }
 
+    /* OP.GG 추천 빌드 (증강 / 아이템) 레이아웃 */
+    .build-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .build-col {
+      background: #13151a;
+      border: 1px solid #262930;
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .build-sec-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      letter-spacing: 0.2px;
+    }
+    .aug-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .aug-chip {
+      background: #1c1f27;
+      border: 1px solid rgba(192, 132, 252, 0.3);
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .aug-chip img {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #111318;
+    }
+    .aug-chip span {
+      font-size: 11px;
+      font-weight: 700;
+      color: #f4f4f5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .item-build-row {
+      background: #1c1f27;
+      border: 1px solid #2a2e38;
+      border-radius: 11px;
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .item-icons-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .item-icons-line img {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #0f1116;
+    }
+    .item-arrow {
+      font-size: 12px;
+      color: #52525b;
+      font-weight: 800;
+    }
+    .item-names-line {
+      font-size: 11px;
+      font-weight: 600;
+      color: #a1a1aa;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sub-items-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .lol-champ-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      object-fit: cover;
+      display: none;
+    }
+    .lol-champ-thumb.show {
+      display: block;
+    }
+
     /* FC 온라인 수수료 계산기 모달 */
     .modal-backdrop {
       position: fixed;
@@ -1431,26 +1542,27 @@
       </button>
 
       <button class="deck-btn color-red" onclick="switchPage('lol')">
-        <span class="btn-icon"><i data-lucide="swords"></i></span>
-        <span class="btn-label">인게임 정보</span>
+        <span class="btn-icon"><i data-lucide="sparkles"></i></span>
+        <span class="btn-label">OP.GG 빌드</span>
       </button>
     </div>
     </div> <!-- /.dual-grid-wrap -->
   </div>
 
-  <!-- 2페이지: 롤 인게임 정보 (On-Demand) -->
+  <!-- 2페이지: OP.GG 모드별 추천 증강 / 아이템 (On-Demand) -->
   <div class="page-panel" id="page-lol">
     <div class="lol-panel">
       <div class="lol-header">
         <div class="lol-header-left">
-          <span class="lol-title">롤 인게임 정보</span>
+          <img id="lolChampThumb" class="lol-champ-thumb" alt="champion" />
+          <span class="lol-title" id="lolBuildTitle">OP.GG 추천 빌드</span>
           <span class="lol-phase-badge" id="lolPhaseBadge">대기 중</span>
         </div>
         <div class="lol-actions">
-          <button class="lol-action-btn enemy-search" id="enemyMultiBtn" onclick="openEnemyMultisearch()" disabled>
-            <i data-lucide="users"></i><span>적팀 멀티서치</span>
+          <button class="lol-action-btn enemy-search" id="openOpggBuildBtn" onclick="openCurrentOpggBuild()" disabled>
+            <i data-lucide="external-link"></i><span>OP.GG 열기</span>
           </button>
-          <button class="lol-action-btn refresh-lol" id="lolRefreshBtn" onclick="fetchLolIngame()">
+          <button class="lol-action-btn refresh-lol" id="lolRefreshBtn" onclick="fetchLolBuild()">
             <i data-lucide="refresh-cw"></i><span>새로고침</span>
           </button>
         </div>
@@ -1458,9 +1570,9 @@
 
       <div class="lol-body" id="lolBody">
         <div class="lol-empty">
-          <i data-lucide="swords"></i>
-          <div>상단 [새로고침] 버튼을 눌러 조회하세요</div>
-          <div class="lol-empty-sub">기준 계정: 제일님#ryumost · 버튼 클릭 시에만 조회</div>
+          <i data-lucide="sparkles"></i>
+          <div>상단 [새로고침]을 눌러 현재 모드 추천 빌드를 불러오세요</div>
+          <div class="lol-empty-sub">협곡 · 칼바람 · 칼바람 아수라장 · 아레나 자동 감지 (챔피언 선택/인게임)</div>
         </div>
       </div>
     </div>
@@ -1707,7 +1819,7 @@ function resizeCanvas() {
 
     // 페이지 전환 (좌우 슬라이딩 캐러셀 + 하단 점 인디케이터)
     const PAGE_ORDER = ["main", "lol"];
-    const PAGE_NAMES = { main: "메인", lol: "롤 인게임" };
+    const PAGE_NAMES = { main: "메인", lol: "OP.GG 추천 빌드" };
     const carousel = document.getElementById("pagesCarousel");
     let currentPageIdx = 0;
 
@@ -1838,8 +1950,8 @@ function resizeCanvas() {
       document.getElementById("feeNetText").textContent = formatKoreanBP(net);
     }
 
-    // 3페이지: 롤 인게임 정보 (On-Demand)
-    let lastEnemies = [];
+    // 2페이지: OP.GG 게임 모드별 추천 증강 / 아이템 (On-Demand)
+    let currentOpggBuildUrl = "";
     function escapeHtml(str) {
       return String(str || "")
         .replace(/&/g, "&amp;")
@@ -1847,65 +1959,58 @@ function resizeCanvas() {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
-    function renderLolTeamColumn(title, cls, players) {
-      const rows = players.map((p) => `
-        <div class="lol-player-row ${p.is_me ? "is-me" : ""}" onclick="openOpggPlayer('${escapeHtml(p.opgg_url)}', '${escapeHtml(p.name)}')">
-          <div class="lol-p-left">
-            <div class="lol-p-champ">${escapeHtml(p.champion)}${p.is_me ? " ★" : ""}</div>
-            <div class="lol-p-name">${escapeHtml(p.name)}</div>
-          </div>
-          <div class="lol-p-right">
-            <div class="lol-p-tier">${escapeHtml(p.current_tier)}</div>
-            <div class="lol-p-prev">전시즌 ${escapeHtml(p.prev_tier)}</div>
-          </div>
-        </div>
-      `).join("");
-      return `
-        <div class="lol-team-col">
-          <div class="lol-team-title ${cls}">
-            <span>${title}</span>
-            <span>${players.length}명</span>
-          </div>
-          ${rows}
-        </div>
-      `;
+    function openCurrentOpggBuild() {
+      if (!currentOpggBuildUrl) return;
+      window.open(currentOpggBuildUrl, "_blank", "noopener");
+      showToast("OP.GG 상세 빌드 페이지를 열었습니다.");
     }
-    function openOpggPlayer(url, name) {
-      if (!url) return;
-      window.open(url, "_blank", "noopener");
-      showToast(`${name} OP.GG 전적 페이지를 열었습니다.`);
+    function renderItemRows(rows, showArrow = true) {
+      if (!rows || !rows.length) {
+        return `<div class="lol-empty-sub">데이터 없음</div>`;
+      }
+      return rows.map((row) => {
+        const items = row.items || [];
+        const iconsHtml = items.map((it, idx) => `
+          ${idx > 0 && showArrow ? '<span class="item-arrow">→</span>' : ''}
+          <img src="${escapeHtml(it.icon)}" alt="${escapeHtml(it.name)}" title="${escapeHtml(it.name)}" />
+        `).join("");
+        const namesText = items.map((it) => it.name).join(showArrow ? " → " : " + ");
+        return `
+          <div class="item-build-row">
+            <div class="item-icons-line">${iconsHtml}</div>
+            <div class="item-names-line">${escapeHtml(namesText)}</div>
+          </div>
+        `;
+      }).join("");
     }
-    function openEnemyMultisearch() {
-      if (!lastEnemies.length) return;
-      const summoners = lastEnemies.map((p) => encodeURIComponent(p.name)).join(",");
-      const url = `https://www.op.gg/multisearch/kr?summoners=${summoners}`;
-      window.open(url, "_blank", "noopener");
-      showToast("적팀 5명 OP.GG 멀티서치를 열었습니다.");
-    }
-    async function fetchLolIngame() {
+    async function fetchLolBuild() {
       const badge = document.getElementById("lolPhaseBadge");
+      const titleEl = document.getElementById("lolBuildTitle");
+      const thumbEl = document.getElementById("lolChampThumb");
       const body = document.getElementById("lolBody");
-      const multiBtn = document.getElementById("enemyMultiBtn");
+      const opggBtn = document.getElementById("openOpggBuildBtn");
       const refreshBtn = document.getElementById("lolRefreshBtn");
 
       refreshBtn.disabled = true;
       badge.classList.remove("ingame");
       badge.textContent = "조회 중...";
-      showToast("롤 인게임 정보를 조회하는 중...");
+      showToast("현재 게임 모드와 OP.GG 빌드를 조회하는 중...");
 
       try {
-        const res = await fetch(`/api/lol/ingame?t=${Date.now()}`);
+        const res = await fetch(`/api/lol/build?t=${Date.now()}`);
         const d = await res.json();
 
-        if (!d.ok) {
-          lastEnemies = [];
-          multiBtn.disabled = true;
-          badge.textContent = d.status === "not_running" ? "클라이언트 꺼짐" : (d.phase || "대기 중");
+        if (!d.ok || !d.build) {
+          currentOpggBuildUrl = "";
+          opggBtn.disabled = true;
+          thumbEl.classList.remove("show");
+          titleEl.textContent = "OP.GG 추천 빌드";
+          badge.textContent = d.status === "not_running" ? "클라이언트 꺼짐" : (d.mode_label || "대기 중");
           body.innerHTML = `
             <div class="lol-empty">
               <i data-lucide="info"></i>
-              <div>${escapeHtml(d.message || "정보를 불러올 수 없습니다")}</div>
-              <div class="lol-empty-sub">게임 시작 후 다시 [새로고침]을 눌러주세요</div>
+              <div>${escapeHtml(d.message || "진행 중인 게임이 없습니다")}</div>
+              <div class="lol-empty-sub">챔피언 선택 또는 게임 시작 후 [새로고침]을 눌러주세요</div>
             </div>
           `;
           lucide.createIcons();
@@ -1913,21 +2018,60 @@ function resizeCanvas() {
           return;
         }
 
-        lastEnemies = d.enemies || [];
-        multiBtn.disabled = lastEnemies.length === 0;
+        const b = d.build;
+        currentOpggBuildUrl = b.url || "";
+        opggBtn.disabled = !currentOpggBuildUrl;
+        titleEl.textContent = `${d.champion} 추천 빌드`;
         badge.classList.add("ingame");
-        badge.textContent = d.phase || "인게임";
+        badge.textContent = `${d.mode_label} · ${d.phase}`;
+
+        if (b.champ_icon) {
+          thumbEl.src = b.champ_icon;
+          thumbEl.classList.add("show");
+        } else {
+          thumbEl.classList.remove("show");
+        }
+
+        const augs = b.augments || [];
+        const hasAug = augs.length > 0;
+        const leftHtml = hasAug
+          ? `
+            <div class="build-sec-title"><span>추천 증강</span><span>TOP ${augs.length}</span></div>
+            <div class="aug-grid">
+              ${augs.map((a) => `
+                <div class="aug-chip" title="${escapeHtml(a.name)}">
+                  <img src="${escapeHtml(a.icon)}" alt="${escapeHtml(a.name)}" />
+                  <span>${escapeHtml(a.name)}</span>
+                </div>
+              `).join("")}
+            </div>
+            ${(b.boots && b.boots.length) ? `
+              <div class="build-sec-title" style="margin-top:4px;"><span>추천 신발</span></div>
+              ${renderItemRows(b.boots, false)}
+            ` : ""}
+          `
+          : `
+            <div class="build-sec-title"><span>시작 아이템</span></div>
+            ${renderItemRows(b.starter_items, false)}
+            <div class="build-sec-title" style="margin-top:4px;"><span>추천 신발</span></div>
+            ${renderItemRows(b.boots, false)}
+          `;
+
+        const rightHtml = `
+          <div class="build-sec-title"><span>핵심 아이템 빌드</span><span>OP.GG 추천</span></div>
+          ${renderItemRows(b.core_items, true)}
+        `;
 
         body.innerHTML = `
-          <div class="lol-teams">
-            ${renderLolTeamColumn("아군", "ally", d.allies || [])}
-            ${renderLolTeamColumn("적군", "enemy", d.enemies || [])}
+          <div class="build-grid">
+            <div class="build-col">${leftHtml}</div>
+            <div class="build-col">${rightHtml}</div>
           </div>
         `;
-        showToast("롤 인게임 정보를 갱신했습니다.");
+        showToast(`${d.champion} (${d.mode_label}) 추천 빌드를 불러왔습니다.`);
       } catch (e) {
-        lastEnemies = [];
-        multiBtn.disabled = true;
+        currentOpggBuildUrl = "";
+        opggBtn.disabled = true;
         badge.textContent = "오류";
         body.innerHTML = `
           <div class="lol-empty">
@@ -1936,7 +2080,7 @@ function resizeCanvas() {
           </div>
         `;
         lucide.createIcons();
-        showToast("인게임 정보 조회에 실패했습니다.", true);
+        showToast("OP.GG 빌드 조회에 실패했습니다.", true);
       } finally {
         refreshBtn.disabled = false;
       }

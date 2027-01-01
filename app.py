@@ -21,7 +21,7 @@ from ctypes import wintypes
 
 import psutil
 import pyautogui
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, request
 
 try:
     import pystray
@@ -126,10 +126,12 @@ last_net_time = time.monotonic()
 last_net_down = 0.0
 last_net_up = 0.0
 
-# 롤 인게임 기준 계정 (본인 하이라이트 / 아군·적군 구분)
+# 롤 인게임 기준 계정 및 빌드 캐시
 LOL_MY_GAME_NAME = "제일님"
 LOL_MY_TAG_LINE = "ryumost"
 _lol_champ_cache = {}
+_lol_champ_slug_cache = {}
+_opgg_build_cache = {}  # (slug, mode) -> (ts, data)
 
 
 def get_local_ip():
@@ -1236,17 +1238,183 @@ def do_action(action):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
-@app.route("/api/lol/ingame", methods=["GET"])
-def get_lol_ingame():
-    """LCU 로컬 API로 현재 진행 중인 롤 게임 10명 정보 조회 (On-Demand)"""
+def _get_lol_champ_maps(port, token):
+    """LCU에서 챔피언 ID -> (한국어 이름, OP.GG 영문 슬러그) 매핑 조회 후 캐시"""
+    if _lol_champ_cache and _lol_champ_slug_cache:
+        return _lol_champ_cache, _lol_champ_slug_cache
+    try:
+        items = _lcu_get(port, token, "/lol-game-data/assets/v1/champion-summary.json", timeout=4)
+        if isinstance(items, list):
+            for c in items:
+                cid = c.get("id")
+                name = c.get("name")
+                alias = (c.get("alias") or "").strip()
+                if cid is not None and cid != -1:
+                    if name:
+                        _lol_champ_cache[int(cid)] = name
+                    if alias:
+                        slug = alias.lower()
+                        if slug == "monkeyking":
+                            slug = "wukong"
+                        _lol_champ_slug_cache[int(cid)] = slug
+    except Exception:
+        pass
+    return _lol_champ_cache, _lol_champ_slug_cache
+
+
+def _map_lcu_mode_to_opgg(game_mode, queue_id=0, queue_desc=""):
+    gm = str(game_mode or "").upper()
+    desc = str(queue_desc or "").lower()
+    if gm == "CHERRY" or queue_id in (1700, 1710) or "arena" in desc or "아레나" in desc:
+        return "arena", "아레나"
+    if gm in ("KIWI", "ARAM_MAYHEM") or queue_id == 2400 or "mayhem" in desc or "아수라장" in desc:
+        return "aram-mayhem", "칼바람: 아수라장"
+    if gm == "ARAM" or queue_id == 450 or "aram" in desc or "칼바람" in desc:
+        return "aram", "칼바람 나락"
+    if gm == "URF" or "urf" in desc:
+        return "urf", "우르프"
+    return "classic", "소환사의 협곡"
+
+
+def _fetch_opgg_build(slug, mode):
+    """OP.GG 한국어 빌드 페이지에서 추천 증강 · 핵심 아이템 · 신발 · 시작 아이템 파싱 (5분 캐시)"""
+    slug = re.sub(r"[^a-z0-9]", "", str(slug or "").lower())
+    if not slug:
+        return None
+    cache_key = (slug, mode)
+    now = time.time()
+    cached = _opgg_build_cache.get(cache_key)
+    if cached and now - cached[0] < 300:
+        return cached[1]
+
+    mode_urls = {
+        "arena": f"https://op.gg/ko/lol/modes/arena/{slug}/build",
+        "aram-mayhem": f"https://op.gg/ko/lol/modes/aram-mayhem/{slug}/build",
+        "aram": f"https://op.gg/ko/lol/modes/aram/{slug}/build",
+        "urf": f"https://op.gg/ko/lol/modes/urf/{slug}/build",
+        "classic": f"https://op.gg/ko/lol/champions/{slug}/build",
+    }
+    url = mode_urls.get(mode, mode_urls["classic"])
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36",
+            "Accept-Language": "ko-KR,ko;q=0.9",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        html = resp.read().decode("utf-8", "ignore")
+
+    chunks = re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)', html)
+    parts = []
+    for c in chunks:
+        try:
+            parts.append(json.loads(f'"{c}"'))
+        except Exception:
+            parts.append(c)
+    txt = "".join(parts)
+
+    # 1) 추천 증강 (아레나 / 칼바람: 아수라장)
+    augments = []
+    seen_aug = set()
+    for m in re.finditer(
+        r'"src":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*augment[^"]*\.png(?:\?[^"]*)?)"[^}]{0,140}"alt":"([^"]+)"',
+        txt,
+        re.I,
+    ):
+        img, alt = m.group(1), m.group(2)
+        if alt not in seen_aug:
+            seen_aug.add(alt)
+            augments.append({"name": alt, "icon": img})
+
+    # 2) 테이블 행별 아이템 추출 (tbody 경계에서 정확히 끊기)
+    def extract_rows(prefix, max_rows=3, max_items_per_row=4):
+        rows = []
+        for idx in range(max_rows):
+            key = f'"{prefix}_{idx}"'
+            pos = txt.find(key)
+            if pos == -1:
+                break
+            end_candidates = [pos + 4500]
+            for marker in (f'"{prefix}_{idx + 1}"', '["$","thead"', '["$","table"'):
+                mp = txt.find(marker, pos + len(key))
+                if mp != -1:
+                    end_candidates.append(mp)
+            segment = txt[pos : min(end_candidates)]
+            items = []
+            seen_in_row = set()
+            for im in re.finditer(
+                r'"src":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*/item/\d+\.png(?:\?[^"]*)?)"[^}]{0,140}"alt":"([^"]+)"',
+                segment,
+            ):
+                iname = im.group(2)
+                if iname not in seen_in_row:
+                    seen_in_row.add(iname)
+                    items.append({"name": iname, "icon": im.group(1)})
+                    if len(items) >= max_items_per_row:
+                        break
+            if items:
+                rows.append({"items": items})
+        return rows
+
+    # 3) 챔피언 초상화 (있으면 추출)
+    champ_img = None
+    cm = re.search(
+        r'https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*/champion/[A-Za-z0-9]+\.png',
+        txt,
+    )
+    if cm:
+        champ_img = cm.group(0)
+
+    result = {
+        "url": url,
+        "champ_icon": champ_img,
+        "augments": augments[:8],
+        "core_items": extract_rows("core_items", 3, 3),
+        "boots": extract_rows("boots", 2, 1),
+        "starter_items": extract_rows("starter_items", 2, 3),
+    }
+    _opgg_build_cache[cache_key] = (now, result)
+    return result
+
+
+@app.route("/api/lol/build", methods=["GET"])
+def get_lol_build():
+    """현재 플레이 중인 롤 게임 모드 + 내 챔피언을 LCU로 자동 감지해 OP.GG 추천 증강/아이템 반환"""
+    manual_champ = (request.args.get("champ") or "").strip()
+    manual_mode = (request.args.get("mode") or "").strip().lower()
+
+    mode_labels = {
+        "classic": "소환사의 협곡",
+        "aram": "칼바람 나락",
+        "aram-mayhem": "칼바람: 아수라장",
+        "arena": "아레나",
+        "urf": "우르프",
+    }
+
+    if manual_champ:
+        mode = manual_mode if manual_mode in mode_labels else "classic"
+        try:
+            build = _fetch_opgg_build(manual_champ, mode)
+            return jsonify({
+                "ok": True,
+                "status": "manual",
+                "phase": "수동 조회",
+                "mode": mode,
+                "mode_label": mode_labels[mode],
+                "champion": manual_champ.upper(),
+                "slug": manual_champ.lower(),
+                "build": build,
+            })
+        except Exception as e:
+            return jsonify({"ok": False, "status": "error", "message": f"OP.GG 조회 실패: {e}"})
+
     port, token = _find_lcu_credentials()
     if not port or not token:
         return jsonify({
             "ok": False,
             "status": "not_running",
             "message": "롤 클라이언트가 실행 중이 아닙니다",
-            "allies": [],
-            "enemies": [],
         })
 
     try:
@@ -1256,71 +1424,102 @@ def get_lol_ingame():
             "ok": False,
             "status": "not_running",
             "message": "롤 클라이언트가 실행 중이 아닙니다",
-            "allies": [],
-            "enemies": [],
         })
 
     phase = session.get("phase") or ""
     game_data = session.get("gameData") or {}
-    team_one = game_data.get("teamOne") or []
-    team_two = game_data.get("teamTwo") or []
+    queue = game_data.get("queue") or {}
+    game_mode = queue.get("gameMode") or (session.get("map") or {}).get("gameMode") or ""
+    queue_id = int(queue.get("id") or 0)
+    queue_desc = queue.get("description") or queue.get("name") or ""
+    mode, mode_label = _map_lcu_mode_to_opgg(game_mode, queue_id, queue_desc)
 
-    if phase not in ("InProgress", "GameStart", "Reconnect", "WaitingForStats", "PreEndOfGame") or (not team_one and not team_two):
+    my_champ_id = None
+
+    # 1) 챔피언 선택 단계
+    if phase == "ChampSelect":
+        try:
+            cs = _lcu_get(port, token, "/lol-champ-select/v1/session", timeout=3)
+            local_cell = cs.get("localPlayerCellId")
+            for p in cs.get("myTeam") or []:
+                if p.get("cellId") == local_cell:
+                    cid = int(p.get("championId") or 0)
+                    if cid > 0:
+                        my_champ_id = cid
+                    break
+            if not my_champ_id:
+                for group in cs.get("actions") or []:
+                    for act in group:
+                        if act.get("actorCellId") == local_cell and act.get("type") == "pick":
+                            cid = int(act.get("championId") or 0)
+                            if cid > 0:
+                                my_champ_id = cid
+        except Exception:
+            pass
+
+    # 2) 인게임 단계
+    elif phase in ("InProgress", "GameStart", "Reconnect", "WaitingForStats", "PreEndOfGame"):
+        my_puuid = None
+        try:
+            me = _lcu_get(port, token, "/lol-summoner/v1/current-summoner", timeout=2)
+            my_puuid = me.get("puuid")
+        except Exception:
+            pass
+
+        all_players = (game_data.get("teamOne") or []) + (game_data.get("teamTwo") or [])
+        for p in all_players:
+            puuid = p.get("puuid") or ""
+            gname = (p.get("riotIdGameName") or p.get("gameName") or p.get("summonerName") or "").strip()
+            tagline = (p.get("riotIdTagline") or p.get("tagLine") or "").strip()
+            is_me = (my_puuid and puuid == my_puuid) or (
+                gname.lower() == LOL_MY_GAME_NAME.lower()
+                and (not tagline or tagline.lower() == LOL_MY_TAG_LINE.lower())
+            )
+            if is_me:
+                cid = int(p.get("championId") or 0)
+                if cid > 0:
+                    my_champ_id = cid
+                break
+
+    if not my_champ_id:
+        msg = "챔피언을 아직 선택하지 않았습니다" if phase == "ChampSelect" else "현재 진행 중인 게임이 없습니다"
         return jsonify({
             "ok": False,
             "status": "not_ingame",
             "phase": phase,
-            "message": "현재 진행 중인 게임이 없습니다",
-            "allies": [],
-            "enemies": [],
+            "mode": mode,
+            "mode_label": mode_label,
+            "message": msg,
         })
 
-    champ_map = _get_lol_champ_map(port, token)
+    name_map, slug_map = _get_lol_champ_maps(port, token)
+    champ_name = name_map.get(my_champ_id, f"챔피언 #{my_champ_id}")
+    slug = slug_map.get(my_champ_id)
+    if not slug:
+        return jsonify({
+            "ok": False,
+            "status": "error",
+            "message": f"챔피언 정보를 변환할 수 없습니다 (ID: {my_champ_id})",
+        })
 
-    def parse_player(p):
-        puuid = p.get("puuid") or ""
-        cid = p.get("championId")
-        champ_name = champ_map.get(int(cid), f"챔피언 #{cid}") if cid is not None else "알 수 없음"
-        gname = (p.get("riotIdGameName") or p.get("gameName") or p.get("summonerName") or "알 수 없음").strip()
-        tagline = (p.get("riotIdTagline") or p.get("tagLine") or "").strip()
-        display_name = f"{gname}#{tagline}" if tagline else gname
-        is_me = (
-            gname.lower() == LOL_MY_GAME_NAME.lower()
-            and (not tagline or tagline.lower() == LOL_MY_TAG_LINE.lower())
-        )
-        cur_tier, prev_tier, tier_key = _extract_ranked_info(port, token, puuid)
-        opgg_slug = urllib.parse.quote(f"{gname}-{tagline}" if tagline else gname, safe="")
-        opgg_url = f"https://www.op.gg/summoners/kr/{opgg_slug}"
-        return {
-            "puuid": puuid,
-            "champion_id": cid,
-            "champion": champ_name,
-            "game_name": gname,
-            "tag_line": tagline,
-            "name": display_name,
-            "current_tier": cur_tier,
-            "prev_tier": prev_tier,
-            "tier_key": tier_key,
-            "is_me": is_me,
-            "opgg_url": opgg_url,
-        }
-
-    parsed_one = [parse_player(p) for p in team_one]
-    parsed_two = [parse_player(p) for p in team_two]
-
-    if any(p["is_me"] for p in parsed_two):
-        allies, enemies = parsed_two, parsed_one
-    else:
-        allies, enemies = parsed_one, parsed_two
+    try:
+        build = _fetch_opgg_build(slug, mode)
+    except Exception as e:
+        return jsonify({
+            "ok": False,
+            "status": "error",
+            "message": f"OP.GG 빌드 조회 실패: {e}",
+        })
 
     return jsonify({
         "ok": True,
-        "status": "ingame",
-        "phase": phase,
-        "message": "조회 완료",
-        "my_account": f"{LOL_MY_GAME_NAME}#{LOL_MY_TAG_LINE}",
-        "allies": allies,
-        "enemies": enemies,
+        "status": "ok",
+        "phase": "챔피언 선택" if phase == "ChampSelect" else "인게임",
+        "mode": mode,
+        "mode_label": mode_label,
+        "champion": champ_name,
+        "slug": slug,
+        "build": build,
     })
 
 
