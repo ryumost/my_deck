@@ -1206,18 +1206,49 @@
     }
     .loa-table-head {
       display: grid;
-      grid-template-columns: 1.45fr repeat(7, 1fr);
+      grid-template-columns: 1.45fr 1fr 1px repeat(6, 1fr);
       gap: 6px;
       padding: 0 4px;
       font-size: 11px;
       font-weight: 800;
       color: #94a3b8;
       text-align: center;
+      align-items: center;
       flex-shrink: 0;
     }
     .loa-table-head > :first-child {
       text-align: left;
       padding-left: 6px;
+    }
+    .loa-daily-sep {
+      width: 1px;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+    }
+    .loa-head-daily-btn {
+      position: relative;
+      overflow: hidden;
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid #32353e;
+      background: #23252b;
+      color: #d4d4d8;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      --accent: 74, 222, 128;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .loa-head-daily-btn.done {
+      background: rgba(34, 197, 94, 0.18);
+      border-color: rgba(34, 197, 94, 0.55);
+      color: #4ade80;
     }
     .loa-rows {
       flex: 1;
@@ -1228,7 +1259,7 @@
     }
     .loa-row {
       display: grid;
-      grid-template-columns: 1.45fr repeat(7, 1fr);
+      grid-template-columns: 1.45fr 1fr 1px repeat(6, 1fr);
       gap: 6px;
       align-items: stretch;
       min-height: 0;
@@ -1757,7 +1788,47 @@
     </div> <!-- /.dual-grid-wrap -->
   </div>
 
-  <!-- 2페이지: OP.GG 모드별 추천 증강 / 아이템 (On-Demand) -->
+  <!-- 2페이지: 로아 주간 숙제 (제일님 원정대 전투력 TOP 6) -->
+  <div class="page-panel" id="page-loa">
+    <div class="loa-panel">
+      <div class="lol-header">
+        <div class="lol-header-left">
+          <span class="lol-title">로아 주간 숙제</span>
+          <button class="loa-head-daily-btn" id="loaIslandBtn" onclick="toggleLoaDaily('daily:island')">모험 섬</button>
+          <button class="loa-head-daily-btn" id="loaFieldBossBtn" onclick="toggleLoaDaily('daily:fieldboss')">필드보스</button>
+          <span class="lol-phase-badge" id="loaProgressBadge">불러오는 중...</span>
+        </div>
+        <div class="lol-actions">
+          <button class="lol-action-btn enemy-search" onclick="resetLoaHomework()">
+            <i data-lucide="rotate-ccw"></i><span>초기화</span>
+          </button>
+          <button class="lol-action-btn refresh-lol" id="loaRefreshBtn" onclick="fetchLoaHomework(true)">
+            <i data-lucide="refresh-cw"></i><span>원정대 갱신</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="loa-table-head">
+        <div>캐릭터 (전투력 TOP 6)</div>
+        <div>모험가 의뢰</div>
+        <div class="loa-daily-sep"></div>
+        <div>레이드 1</div>
+        <div>레이드 2</div>
+        <div>가디언프론티어</div>
+        <div>천상</div>
+        <div>증명</div>
+        <div>나침반</div>
+      </div>
+
+      <div class="loa-rows" id="loaRows">
+        <div class="lol-empty" style="grid-row: 1 / -1;">
+          <div class="lol-empty-sub">제일님 원정대 정보를 불러오는 중...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3페이지: OP.GG 모드별 추천 증강 / 아이템 (On-Demand) -->
   <div class="page-panel" id="page-lol">
     <div class="lol-panel">
       <div class="lol-header">
@@ -1786,50 +1857,13 @@
     </div>
   </div>
 
-  <!-- 3페이지: 로아 주간 숙제 (제일님 원정대 전투력 TOP 6) -->
-  <div class="page-panel" id="page-loa">
-    <div class="loa-panel">
-      <div class="lol-header">
-        <div class="lol-header-left">
-          <span class="lol-title">로아 주간 숙제</span>
-          <span class="lol-phase-badge" id="loaProgressBadge">불러오는 중...</span>
-        </div>
-        <div class="lol-actions">
-          <button class="lol-action-btn enemy-search" onclick="resetLoaHomework()">
-            <i data-lucide="rotate-ccw"></i><span>초기화</span>
-          </button>
-          <button class="lol-action-btn refresh-lol" id="loaRefreshBtn" onclick="fetchLoaHomework(true)">
-            <i data-lucide="refresh-cw"></i><span>원정대 갱신</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="loa-table-head">
-        <div>캐릭터 (전투력 TOP 6)</div>
-        <div>모험가 의뢰</div>
-        <div>레이드 1</div>
-        <div>레이드 2</div>
-        <div>가디언프론티어</div>
-        <div>천상</div>
-        <div>증명</div>
-        <div>나침반</div>
-      </div>
-
-      <div class="loa-rows" id="loaRows">
-        <div class="lol-empty" style="grid-row: 1 / -1;">
-          <div class="lol-empty-sub">제일님 원정대 정보를 불러오는 중...</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   </div> <!-- /.pages-carousel -->
 
   <!-- 하단 페이지 인디케이터 점 -->
   <div class="page-dots" id="pageDots" aria-label="페이지 선택">
     <button class="page-dot active" data-index="0" onclick="switchPage('main')" aria-label="메인 페이지"></button>
-    <button class="page-dot" data-index="1" onclick="switchPage('lol')" aria-label="OP.GG 빌드 페이지"></button>
-    <button class="page-dot" data-index="2" onclick="switchPage('loa')" aria-label="로아 숙제 페이지"></button>
+    <button class="page-dot" data-index="1" onclick="switchPage('loa')" aria-label="로아 숙제 페이지"></button>
+    <button class="page-dot" data-index="2" onclick="switchPage('lol')" aria-label="OP.GG 빌드 페이지"></button>
   </div>
 
   <!-- FC 온라인 수수료 계산기 모달 -->
@@ -2064,8 +2098,8 @@ function resizeCanvas() {
     }
 
     // 페이지 전환 (좌우 슬라이딩 캐러셀 + 하단 점 인디케이터)
-    const PAGE_ORDER = ["main", "lol", "loa"];
-    const PAGE_NAMES = { main: "메인", lol: "OP.GG 추천 빌드", loa: "로아 주간 숙제" };
+    const PAGE_ORDER = ["main", "loa", "lol"];
+    const PAGE_NAMES = { main: "메인", loa: "로아 주간 숙제", lol: "OP.GG 추천 빌드" };
     const carousel = document.getElementById("pagesCarousel");
     let currentPageIdx = 0;
 
@@ -2211,23 +2245,38 @@ function resizeCanvas() {
         return;
       }
 
-      let total = loaChars.length * LOA_COLS.length;
-      let done = 0;
+      // 상단 모험 섬 / 필드보스 일일 버튼 상태 동기화
+      const islandDone = Boolean(loaChecks["daily:island"]);
+      const fbDone = Boolean(loaChecks["daily:fieldboss"]);
+      const islandBtn = document.getElementById("loaIslandBtn");
+      const fbBtn = document.getElementById("loaFieldBossBtn");
+      if (islandBtn) {
+        islandBtn.classList.toggle("done", islandDone);
+        islandBtn.textContent = islandDone ? "✓ 모험 섬" : "모험 섬";
+      }
+      if (fbBtn) {
+        fbBtn.classList.toggle("done", fbDone);
+        fbBtn.textContent = fbDone ? "✓ 필드보스" : "필드보스";
+      }
+
+      let total = loaChars.length * LOA_COLS.length + 2;
+      let done = (islandDone ? 1 : 0) + (fbDone ? 1 : 0);
 
       wrap.innerHTML = loaChars.map((c) => {
         let charDone = 0;
-        const btnsHtml = LOA_COLS.map((col) => {
+        const btnsHtml = LOA_COLS.map((col, idx) => {
           const key = `${c.name}:${col}`;
           const isDone = Boolean(loaChecks[key]);
           if (isDone) {
             done++;
             charDone++;
           }
+          const sep = idx === 1 ? `<div class="loa-daily-sep"></div>` : "";
           if (col === "raid1" || col === "raid2") {
             const label = col === "raid1" ? c.raid1 : c.raid2;
-            return `<button class="loa-chk-btn raid-btn ${isDone ? "done" : ""}" onclick="toggleLoaCell('${escapeHtml(c.name)}','${col}')">${escapeHtml(label)}</button>`;
+            return `${sep}<button class="loa-chk-btn raid-btn ${isDone ? "done" : ""}" onclick="toggleLoaCell('${escapeHtml(c.name)}','${col}')">${escapeHtml(label)}</button>`;
           }
-          return `<button class="loa-chk-btn ${isDone ? "done" : ""}" onclick="toggleLoaCell('${escapeHtml(c.name)}','${col}')"><span class="loa-chk-dot">✓</span></button>`;
+          return `${sep}<button class="loa-chk-btn ${isDone ? "done" : ""}" onclick="toggleLoaCell('${escapeHtml(c.name)}','${col}')"><span class="loa-chk-dot">✓</span></button>`;
         }).join("");
 
         const allDone = charDone === LOA_COLS.length;
@@ -2268,6 +2317,21 @@ function resizeCanvas() {
         if (forceRefresh) showToast("원정대 정보를 불러오지 못했습니다.", true);
       } finally {
         if (btn) btn.disabled = false;
+      }
+    }
+
+    async function toggleLoaDaily(key) {
+      const nextVal = !Boolean(loaChecks[key]);
+      loaChecks[key] = nextVal;
+      renderLoaHomework();
+      try {
+        await fetch("/api/loa/homework/toggle", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key, done: nextVal }),
+        });
+      } catch (e) {
+        console.error(e);
       }
     }
 

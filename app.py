@@ -1638,21 +1638,33 @@ def _current_loa_week_key():
     return wed_start.isoformat()
 
 
+def _current_loa_day_key():
+    """매일 오전 6시(KST) 기준 로스트아크 일일 키 반환"""
+    kst = timezone(timedelta(hours=9))
+    now = datetime.now(kst)
+    return (now - timedelta(hours=6)).date().isoformat()
+
+
 def _assign_top2_raids(ilvl, cp):
-    """아이템 레벨/전투력 기준 최상위 레이드 1번·2번 자동 배정"""
-    if ilvl >= 1740 or cp >= 3500:
-        return "세르카 나메", "종막 하드"
-    if ilvl >= 1730 or cp >= 2500:
-        return "세르카 하드", "종막 하드"
-    if ilvl >= 1720:
-        return "4막 하드", "세르카 노말"
-    if ilvl >= 1710:
-        return "세르카 노말", "종막 노말"
-    if ilvl >= 1700:
-        return "4막 노말", "3막 하드"
-    if ilvl >= 1680:
-        return "3막 노말", "2막 하드"
-    return "2막 노말", "1막 하드"
+    """최신 전투력 기준 (벨가르딘 / 세르카 / 지평의 성당) 상위 2개 레이드 자동 배정"""
+    raid_tiers = [
+        # (레이드 그룹, [(최소 전투력, 표시 이름), ... 높은 순])
+        ("벨가르딘", [(8800, "벨가르딘 나메"), (5700, "벨가르딘 마스터"), (3400, "벨가르딘 하드"), (2000, "벨가르딘 노말")]),
+        ("세르카", [(6900, "세르카 나메"), (4400, "세르카 마스터"), (2650, "세르카 하드"), (1250, "세르카 노말")]),
+        ("성당", [(3900, "성당 마스터"), (2350, "성당 하드"), (1000, "성당 노말")]),
+    ]
+    eligible = []
+    for _, tiers in raid_tiers:
+        for min_cp, label in tiers:
+            if cp >= min_cp:
+                eligible.append((min_cp, label))
+                break
+    eligible.sort(key=lambda x: x[0], reverse=True)
+    if len(eligible) >= 2:
+        return eligible[0][1], eligible[1][1]
+    if len(eligible) == 1:
+        return eligible[0][1], "성당 노말"
+    return "세르카 노말", "성당 노말"
 
 
 def _fetch_single_loa_profile(char_name):
@@ -1714,28 +1726,61 @@ def _fetch_loa_top6_roster(main_char=LOA_MAIN_CHAR):
     return payload
 
 
+def _is_daily_loa_key(key):
+    return key.endswith(":adventurer") or key.startswith("daily:")
+
+
 def _load_loa_tasks_state():
     week_key = _current_loa_week_key()
+    day_key = _current_loa_day_key()
+    weekly_checks = {}
+    daily_checks = {}
+    changed = False
+
     try:
         if os.path.exists(LOA_TASKS_STATE_PATH):
             with open(LOA_TASKS_STATE_PATH, "r", encoding="utf-8") as f:
                 data = json.load(f)
             if data.get("week_key") == week_key:
-                return data
+                weekly_checks = data.get("weekly_checks") or {
+                    k: v for k, v in (data.get("checks") or {}).items() if not _is_daily_loa_key(k)
+                }
+            else:
+                changed = True
+
+            if data.get("day_key") == day_key:
+                daily_checks = data.get("daily_checks") or {
+                    k: v for k, v in (data.get("checks") or {}).items() if _is_daily_loa_key(k)
+                }
+            else:
+                changed = True
+        else:
+            changed = True
     except Exception:
-        pass
-    fresh = {"week_key": week_key, "checks": {}}
-    try:
-        with open(LOA_TASKS_STATE_PATH, "w", encoding="utf-8") as f:
-            json.dump(fresh, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
-    return fresh
+        changed = True
+
+    merged = {}
+    merged.update(weekly_checks)
+    merged.update(daily_checks)
+    state_obj = {
+        "week_key": week_key,
+        "day_key": day_key,
+        "weekly_checks": weekly_checks,
+        "daily_checks": daily_checks,
+        "checks": merged,
+    }
+    if changed:
+        try:
+            with open(LOA_TASKS_STATE_PATH, "w", encoding="utf-8") as f:
+                json.dump(state_obj, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+    return state_obj
 
 
 @app.route("/api/loa/homework", methods=["GET"])
 def get_loa_homework():
-    """제일님 원정대 전투력 상위 6캐릭 + 주간 숙제 체크 상태 조회 (refresh=1 시 전투정보실 갱신)"""
+    """제일님 원정대 전투력 상위 6캐릭 + 일일/주간 숙제 체크 상태 조회"""
     force_refresh = request.args.get("refresh") == "1"
     roster = None
     if not force_refresh and os.path.exists(LOA_ROSTER_CACHE_PATH):
@@ -1750,11 +1795,17 @@ def get_loa_homework():
             roster = _fetch_loa_top6_roster(LOA_MAIN_CHAR)
         except Exception as e:
             return jsonify({"ok": False, "error": f"원정대 조회 실패: {e}"}), 500
+    else:
+        # 최신 레이드 기준 자동 반영
+        for c in roster.get("characters", []):
+            r1, r2 = _assign_top2_raids(c.get("ilvl", 0), c.get("cp", 0))
+            c["raid1"], c["raid2"] = r1, r2
 
     task_state = _load_loa_tasks_state()
     return jsonify({
         "ok": True,
         "week_key": task_state["week_key"],
+        "day_key": task_state["day_key"],
         "updated_at": roster.get("updated_at"),
         "characters": roster.get("characters", []),
         "checks": task_state.get("checks", {}),
@@ -1763,20 +1814,35 @@ def get_loa_homework():
 
 @app.route("/api/loa/homework/toggle", methods=["POST"])
 def toggle_loa_homework():
-    """개별 체크 토글 또는 전체 초기화 저장"""
+    """개별 체크 토글 또는 전체 초기화 저장 (일일 06시 / 주간 수요일 06시 분리 관리)"""
     try:
         body = request.get_json(silent=True) or {}
         task_state = _load_loa_tasks_state()
         if body.get("reset"):
-            task_state["checks"] = {}
+            task_state["weekly_checks"] = {}
+            task_state["daily_checks"] = {}
         else:
             key = str(body.get("key") or "")
             val = bool(body.get("done"))
             if key:
-                task_state["checks"][key] = val
+                if _is_daily_loa_key(key):
+                    task_state["daily_checks"][key] = val
+                else:
+                    task_state["weekly_checks"][key] = val
+
+        merged = {}
+        merged.update(task_state["weekly_checks"])
+        merged.update(task_state["daily_checks"])
+        task_state["checks"] = merged
+
         with open(LOA_TASKS_STATE_PATH, "w", encoding="utf-8") as f:
             json.dump(task_state, f, ensure_ascii=False, indent=2)
-        return jsonify({"ok": True, "week_key": task_state["week_key"], "checks": task_state["checks"]})
+        return jsonify({
+            "ok": True,
+            "week_key": task_state["week_key"],
+            "day_key": task_state["day_key"],
+            "checks": merged,
+        })
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
