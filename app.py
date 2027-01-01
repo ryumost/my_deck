@@ -1822,6 +1822,15 @@ def toggle_loa_homework():
         if body.get("reset"):
             task_state["weekly_checks"] = {}
             task_state["daily_checks"] = {}
+        elif isinstance(body.get("updates"), dict):
+            for k, v in body["updates"].items():
+                key = str(k or "")
+                val = bool(v)
+                if key:
+                    if _is_daily_loa_key(key):
+                        task_state["daily_checks"][key] = val
+                    else:
+                        task_state["weekly_checks"][key] = val
         else:
             key = str(body.get("key") or "")
             val = bool(body.get("done"))
