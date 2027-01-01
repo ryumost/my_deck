@@ -541,9 +541,95 @@ def _read_hwm_temps_via_wmi():
         return None
 
 
+def _parse_temp_value(val_str):
+    if not val_str:
+        return None
+    m = re.search(r"(-?\d+(?:\.\d+)?)", str(val_str).replace(",", "."))
+    if not m:
+        return None
+    v = float(m.group(1))
+    return round(v, 1) if 0 < v < 130 else None
+
+
+def _read_lhm_temps_via_http():
+    """LibreHardwareMonitor 내장 웹서버(http://127.0.0.1:8085/data.json)에서 부품 온도 조회"""
+    try:
+        req = urllib.request.Request("http://127.0.0.1:8085/data.json")
+        with urllib.request.urlopen(req, timeout=1.5) as resp:
+            root = json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+
+    cpu_temp = None
+    mb_temp = None
+    ssd_list = []
+
+    def walk(node, hw_kind="", hw_name="", in_temps=False):
+        nonlocal cpu_temp, mb_temp
+        text = str(node.get("Text") or "").strip()
+        sensor_id = str(node.get("SensorId") or "").lower()
+        img = str(node.get("ImageURL") or "").lower()
+        val = node.get("Value") or ""
+
+        cur_kind = hw_kind
+        cur_name = hw_name
+        if "cpu.png" in img or "/amdcpu/" in sensor_id or "/intelcpu/" in sensor_id:
+            cur_kind = "cpu"
+            if not sensor_id:
+                cur_name = text
+        elif "mainboard.png" in img or "chip.png" in img or "/lpc/" in sensor_id:
+            cur_kind = "mb"
+            if not sensor_id:
+                cur_name = text
+        elif "hdd.png" in img or "/nvme/" in sensor_id or "/hdd/" in sensor_id:
+            cur_kind = "ssd"
+            if not sensor_id:
+                cur_name = text
+        elif "nvidia.png" in img or "ati.png" in img or "gpu" in img:
+            cur_kind = "gpu"
+
+        cur_in_temps = in_temps or (text.lower() == "temperatures") or ("/temperature/" in sensor_id)
+
+        if sensor_id and "/temperature/" in sensor_id:
+            t = _parse_temp_value(val)
+            if t is not None:
+                lname = text.lower()
+                if cur_kind == "cpu":
+                    if cpu_temp is None or any(k in lname for k in ("tctl", "tdie", "package", "average")):
+                        cpu_temp = t
+                elif cur_kind == "mb":
+                    if mb_temp is None and any(k in lname for k in ("system", "motherboard", "mainboard", "chipset", "temperature #1", "temp #1", "temperature")):
+                        mb_temp = t
+                elif cur_kind == "ssd":
+                    if "warning" not in lname and "critical" not in lname:
+                        label = cur_name or "SSD"
+                        if not any(x["name"] == label for x in ssd_list):
+                            ssd_list.append({"name": label, "temp": t})
+
+        for child in node.get("Children") or []:
+            walk(child, cur_kind, cur_name, cur_in_temps)
+
+    walk(root)
+    return {
+        "cpu": cpu_temp,
+        "mb": mb_temp,
+        "ssd": ssd_list[:2],
+        "source": "LibreHardwareMonitor",
+    }
+
+
 def _temp_sync_loop():
-    """10초 주기로 LibreHardwareMonitor/OpenHardwareMonitor WMI에서 부품 온도 갱신"""
+    """부품 온도 갱신: LibreHardwareMonitor HTTP(8085) 우선, 미실행 시 WMI 보조"""
     while True:
+        http_data = _read_lhm_temps_via_http()
+        if http_data:
+            state["temps"]["cpu"] = http_data["cpu"]
+            state["temps"]["mb"] = http_data["mb"]
+            state["temps"]["ssd"] = http_data["ssd"]
+            state["temps"]["source"] = http_data["source"]
+            time.sleep(3.0)
+            continue
+
         sensors = _read_hwm_temps_via_wmi()
         if sensors:
             ns = sensors[0].get("ns", "")
@@ -572,7 +658,7 @@ def _temp_sync_loop():
 
             state["temps"]["cpu"] = cpu_temp
             state["temps"]["mb"] = mb_temp
-            state["temps"]["ssd"] = ssd_list[:3]
+            state["temps"]["ssd"] = ssd_list[:2]
             state["temps"]["source"] = src
         else:
             state["temps"]["cpu"] = None
