@@ -48,18 +48,27 @@ except Exception:
 
 if getattr(sys, "frozen", False):
     BASE_DIR = os.path.dirname(sys.executable)
+    RESOURCE_DIR = getattr(sys, "_MEIPASS", BASE_DIR)
+    DATA_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or BASE_DIR, "MyDeck")
+    os.makedirs(DATA_DIR, exist_ok=True)
 else:
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    RESOURCE_DIR = BASE_DIR
+    DATA_DIR = BASE_DIR
 
 app = Flask(
     __name__,
-    template_folder=os.path.join(BASE_DIR, "templates"),
-    static_folder=os.path.join(BASE_DIR, "static"),
+    template_folder=os.path.join(RESOURCE_DIR, "templates"),
+    static_folder=os.path.join(RESOURCE_DIR, "static"),
 )
 app.config["TEMPLATES_AUTO_RELOAD"] = True
-SOUND_VOLUME_VIEW_PATH = os.path.join(BASE_DIR, "SoundVolumeView.exe")
-HEADSET_CACHE_PATH = os.path.join(BASE_DIR, "headset_battery_cache.json")
-CRASH_LOG_PATH = os.path.join(BASE_DIR, "crash.log")
+SOUND_VOLUME_VIEW_PATH = (
+    os.path.join(BASE_DIR, "SoundVolumeView.exe")
+    if os.path.exists(os.path.join(BASE_DIR, "SoundVolumeView.exe"))
+    else os.path.join(RESOURCE_DIR, "SoundVolumeView.exe")
+)
+HEADSET_CACHE_PATH = os.path.join(DATA_DIR, "headset_battery_cache.json")
+CRASH_LOG_PATH = os.path.join(DATA_DIR, "crash.log")
 
 # 네이티브 크래시(0xc0000005 등) 발생 시 정확한 스택트레이스 기록
 try:

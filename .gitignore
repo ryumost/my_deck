@@ -4,3 +4,7 @@ __pycache__/
 headset_battery_cache.json
 crash.log
 *.lnk
+build/
+dist/
+installer_output/
+*.spec
