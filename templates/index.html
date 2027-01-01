@@ -771,20 +771,6 @@
       background: rgba(255, 255, 255, 0.88);
     }
 
-    /* 게임 버튼 보조 그룹 태그 */
-    .btn-tag {
-      position: absolute;
-      top: 7px;
-      right: 8px;
-      font-size: 9px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: rgba(var(--accent), 0.14);
-      color: rgba(var(--accent), 0.95);
-      border: 1px solid rgba(var(--accent), 0.25);
-    }
-
     /* 3페이지: 롤 인게임 정보 */
     .lol-panel {
       background: #181a1f;
@@ -1395,21 +1381,18 @@
     <div class="grid">
       <!-- 1행: 로스트아크 -->
       <button class="deck-btn color-amber" onclick="doAction('open_stove')">
-        <span class="btn-tag">로아</span>
         <span class="btn-icon"><img src="/static/icons/stove.png" class="btn-brand-icon" alt="STOVE" /></span>
         <span class="btn-label">로아 클라이언트</span>
         <span class="btn-sub">STOVE 실행</span>
       </button>
 
       <button class="deck-btn color-amber" onclick="doAction('open_loainven')">
-        <span class="btn-tag">로아</span>
         <span class="btn-icon"><img src="/static/icons/loainven.png" class="btn-brand-icon" alt="로아 인벤" /></span>
         <span class="btn-label">로아 인벤</span>
         <span class="btn-sub">lostark.inven.co.kr</span>
       </button>
 
       <button class="deck-btn color-purple" onclick="doAction('open_lopec')">
-        <span class="btn-tag">로아</span>
         <span class="btn-icon"><img src="/static/icons/lopec.png" class="btn-brand-icon" alt="로펙" /></span>
         <span class="btn-label">로펙</span>
         <span class="btn-sub">lopec.kr</span>
@@ -1417,21 +1400,18 @@
 
       <!-- 2행: FC 온라인 / 피파 -->
       <button class="deck-btn color-green" onclick="doAction('open_fconline')">
-        <span class="btn-tag">FC</span>
         <span class="btn-icon"><img src="/static/icons/fconline.png" class="btn-brand-icon" alt="FC 온라인" /></span>
         <span class="btn-label">피파 사이트</span>
         <span class="btn-sub">fconline.nexon.com</span>
       </button>
 
       <button class="deck-btn color-green" onclick="doAction('open_fifainven')">
-        <span class="btn-tag">FC</span>
         <span class="btn-icon"><img src="/static/icons/fifainven.png" class="btn-brand-icon" alt="피파 인벤" /></span>
         <span class="btn-label">피파 인벤</span>
         <span class="btn-sub">fconline.inven.co.kr</span>
       </button>
 
       <button class="deck-btn color-cyan" onclick="doAction('open_fcinfo')">
-        <span class="btn-tag">FC</span>
         <span class="btn-icon"><img src="/static/icons/fcinfo.png" class="btn-brand-icon" alt="FC INFO" /></span>
         <span class="btn-label">FC INFO</span>
         <span class="btn-sub">fc-info.com</span>
@@ -1439,21 +1419,18 @@
 
       <!-- 3행: 리그 오브 레전드 -->
       <button class="deck-btn color-blue" onclick="doAction('open_lol')">
-        <span class="btn-tag">LoL</span>
         <span class="btn-icon"><img src="/static/icons/lol.png" class="btn-brand-icon" alt="League of Legends" /></span>
         <span class="btn-label">롤 클라이언트</span>
         <span class="btn-sub">Riot Client 실행</span>
       </button>
 
       <button class="deck-btn color-indigo" onclick="doAction('open_opgg')">
-        <span class="btn-tag">LoL</span>
         <span class="btn-icon"><img src="/static/icons/opgg.png" class="btn-brand-icon" alt="OP.GG" /></span>
         <span class="btn-label">OP.GG</span>
         <span class="btn-sub">www.op.gg</span>
       </button>
 
       <button class="deck-btn color-red" onclick="switchPage('lol')">
-        <span class="btn-tag">LoL</span>
         <span class="btn-icon"><i data-lucide="swords"></i></span>
         <span class="btn-label">인게임 정보</span>
         <span class="btn-sub">2페이지로 이동</span>
