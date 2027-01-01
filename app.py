@@ -1276,8 +1276,112 @@ def _map_lcu_mode_to_opgg(game_mode, queue_id=0, queue_desc=""):
     return "classic", "소환사의 협곡"
 
 
+def _fetch_opgg_rsc_text(url, timeout=10):
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36",
+            "Accept-Language": "ko-KR,ko;q=0.9",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        html = resp.read().decode("utf-8", "ignore")
+    chunks = re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)', html)
+    parts = []
+    for c in chunks:
+        try:
+            parts.append(json.loads(f'"{c}"'))
+        except Exception:
+            parts.append(c)
+    return "".join(parts)
+
+
+def _extract_individual_items_from_items_page(txt):
+    """OP.GG /items 페이지의 metaBuildItems JSON에서 개별 아이템별 선택률/승률 집계"""
+    singles = {}
+    agg = {}
+    for m in re.finditer(
+        r'\{"ids":\[([\d,]+)\],"pick_rate":([\d\.]+),"play":(\d+),"win_rate":([\d\.]+),"metaBuildItems":\[',
+        txt,
+    ):
+        pick = float(m.group(2))
+        play = int(m.group(3))
+        win = float(m.group(4))
+        end = txt.find("]}", m.end())
+        if end == -1 or end - m.end() > 2500:
+            continue
+        arr_txt = "[" + txt[m.end() : end] + "]"
+        items = re.findall(r'"name":"([^"]+)","image_url":"([^"]+)","id":(\d+)', arr_txt)
+        if len(items) == 1:
+            name, img, _ = items[0]
+            if name not in singles or pick > singles[name]["pick_rate"]:
+                singles[name] = {
+                    "name": name,
+                    "icon": img,
+                    "pick_rate": round(pick, 1),
+                    "win_rate": round(win, 1),
+                }
+        else:
+            for name, img, _ in items:
+                cur = agg.setdefault(
+                    name,
+                    {"name": name, "icon": img, "pick_sum": 0.0, "win_weighted": 0.0, "play_sum": 0},
+                )
+                cur["pick_sum"] += pick
+                cur["win_weighted"] += win * max(play, 1)
+                cur["play_sum"] += max(play, 1)
+
+    if len(singles) >= 4:
+        res = sorted(singles.values(), key=lambda x: x["pick_rate"], reverse=True)
+    else:
+        res = []
+        for v in agg.values():
+            res.append({
+                "name": v["name"],
+                "icon": v["icon"],
+                "pick_rate": round(min(99.9, v["pick_sum"]), 1),
+                "win_rate": round(v["win_weighted"] / max(v["play_sum"], 1), 1),
+            })
+        res.sort(key=lambda x: x["pick_rate"], reverse=True)
+    return res[:8]
+
+
+def _extract_individual_items_from_build_page(txt):
+    """아레나 등 /items JSON이 없는 모드에서 /build 테이블 행의 개별 아이템 선택률/승률 추출"""
+    agg = {}
+    for prefix in ("prism_items", "core_items", "boots"):
+        for idx in range(5):
+            key = f'"{prefix}_{idx}"'
+            pos = txt.find(key)
+            if pos == -1:
+                break
+            end_candidates = [pos + 3200]
+            for marker in (f'"{prefix}_{idx + 1}"', '["$","thead"', '["$","table"'):
+                mp = txt.find(marker, pos + len(key))
+                if mp != -1:
+                    end_candidates.append(mp)
+            seg = txt[pos : min(end_candidates)]
+            items = re.findall(
+                r'"src":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*/item/\d+\.png(?:\?[^"]*)?)"[^}]{0,140}"alt":"([^"]+)"',
+                seg,
+            )
+            pcts = [float(x) for x in re.findall(r'"(\d+(?:\.\d+)?)%"', seg)]
+            if not items or len(pcts) < 2:
+                continue
+            # 아레나/일반 행 뒤쪽 2개 퍼센트가 보통 픽률/승률(또는 승률/탑2)
+            pick = pcts[-2]
+            win = pcts[-1]
+            for img, name in items:
+                cur = agg.setdefault(name, {"name": name, "icon": img, "pick_rate": pick, "win_rate": win})
+                if pick > cur["pick_rate"]:
+                    cur["pick_rate"] = pick
+                    cur["win_rate"] = win
+    res = sorted(agg.values(), key=lambda x: x["pick_rate"], reverse=True)
+    return res[:8]
+
+
 def _fetch_opgg_build(slug, mode):
-    """OP.GG 한국어 빌드 페이지에서 추천 증강 · 핵심 아이템 · 신발 · 시작 아이템 파싱 (5분 캐시)"""
+    """OP.GG 한국어 페이지에서 추천 증강(아이콘 포함) 및 개별 아이템 선택률/승률 파싱 (5분 캐시)"""
     slug = re.sub(r"[^a-z0-9]", "", str(slug or "").lower())
     if not slug:
         return None
@@ -1287,45 +1391,34 @@ def _fetch_opgg_build(slug, mode):
     if cached and now - cached[0] < 300:
         return cached[1]
 
-    mode_urls = {
-        "arena": f"https://op.gg/ko/lol/modes/arena/{slug}/build",
-        "aram-mayhem": f"https://op.gg/ko/lol/modes/aram-mayhem/{slug}/build",
-        "aram": f"https://op.gg/ko/lol/modes/aram/{slug}/build",
-        "urf": f"https://op.gg/ko/lol/modes/urf/{slug}/build",
-        "classic": f"https://op.gg/ko/lol/champions/{slug}/build",
+    base_paths = {
+        "arena": f"https://op.gg/ko/lol/modes/arena/{slug}",
+        "aram-mayhem": f"https://op.gg/ko/lol/modes/aram-mayhem/{slug}",
+        "aram": f"https://op.gg/ko/lol/modes/aram/{slug}",
+        "urf": f"https://op.gg/ko/lol/modes/urf/{slug}",
+        "classic": f"https://op.gg/ko/lol/champions/{slug}",
     }
-    url = mode_urls.get(mode, mode_urls["classic"])
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36",
-            "Accept-Language": "ko-KR,ko;q=0.9",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        html = resp.read().decode("utf-8", "ignore")
+    base_url = base_paths.get(mode, base_paths["classic"])
+    url = f"{base_url}/build"
+    txt = _fetch_opgg_rsc_text(url, timeout=10)
 
-    chunks = re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)', html)
-    parts = []
-    for c in chunks:
-        try:
-            parts.append(json.loads(f'"{c}"'))
-        except Exception:
-            parts.append(c)
-    txt = "".join(parts)
-
-    # 1) 추천 증강 (아레나: name+image_url / 칼바람 아수라장: src+alt)
+    # 1) 추천 증강 (아이콘 + 이름 + 가능하면 픽률/승률)
     augments = []
     seen_aug = set()
     for m in re.finditer(
-        r'"name":"([^"]+)"[^}]{0,120}"image_url":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*augment[^"]*\.png(?:\?[^"]*)?)"',
+        r'"name":"([^"]+)"[^}]{0,120}"image_url":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*augment[^"]*\.png(?:\?[^"]*)?)"(?:[^}]{0,120}"pick_rate":([\d\.]+))?(?:[^}]{0,120}"win_rate":([\d\.]+))?',
         txt,
         re.I,
     ):
         alt, img = m.group(1), m.group(2)
         if alt not in seen_aug:
             seen_aug.add(alt)
-            augments.append({"name": alt, "icon": img})
+            augments.append({
+                "name": alt,
+                "icon": img,
+                "pick_rate": round(float(m.group(3)), 1) if m.group(3) else None,
+                "win_rate": round(float(m.group(4)), 1) if m.group(4) else None,
+            })
     for m in re.finditer(
         r'"src":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*augment[^"]*\.png(?:\?[^"]*)?)"[^}]{0,140}"alt":"([^"]+)"',
         txt,
@@ -1334,37 +1427,17 @@ def _fetch_opgg_build(slug, mode):
         img, alt = m.group(1), m.group(2)
         if alt not in seen_aug:
             seen_aug.add(alt)
-            augments.append({"name": alt, "icon": img})
+            augments.append({"name": alt, "icon": img, "pick_rate": None, "win_rate": None})
 
-    # 2) 테이블 행별 아이템 추출 (tbody 경계에서 정확히 끊기)
-    def extract_rows(prefix, max_rows=3, max_items_per_row=4):
-        rows = []
-        for idx in range(max_rows):
-            key = f'"{prefix}_{idx}"'
-            pos = txt.find(key)
-            if pos == -1:
-                break
-            end_candidates = [pos + 4500]
-            for marker in (f'"{prefix}_{idx + 1}"', '["$","thead"', '["$","table"'):
-                mp = txt.find(marker, pos + len(key))
-                if mp != -1:
-                    end_candidates.append(mp)
-            segment = txt[pos : min(end_candidates)]
-            items = []
-            seen_in_row = set()
-            for im in re.finditer(
-                r'"src":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*/item/\d+\.png(?:\?[^"]*)?)"[^}]{0,140}"alt":"([^"]+)"',
-                segment,
-            ):
-                iname = im.group(2)
-                if iname not in seen_in_row:
-                    seen_in_row.add(iname)
-                    items.append({"name": iname, "icon": im.group(1)})
-                    if len(items) >= max_items_per_row:
-                        break
-            if items:
-                rows.append({"items": items})
-        return rows
+    # 2) 개별 아이템 선택률/승률 (/items 페이지 우선, 없으면 /build 폴백)
+    items_list = []
+    try:
+        items_txt = _fetch_opgg_rsc_text(f"{base_url}/items", timeout=8)
+        items_list = _extract_individual_items_from_items_page(items_txt)
+    except Exception:
+        items_list = []
+    if not items_list:
+        items_list = _extract_individual_items_from_build_page(txt)
 
     # 3) 챔피언 초상화 (해당 슬러그와 일치하는 이미지 우선)
     champ_img = None
@@ -1380,9 +1453,7 @@ def _fetch_opgg_build(slug, mode):
         "url": url,
         "champ_icon": champ_img,
         "augments": augments[:8],
-        "core_items": extract_rows("core_items", 3, 3),
-        "boots": extract_rows("boots", 2, 1),
-        "starter_items": extract_rows("starter_items", 2, 3),
+        "items": items_list[:8],
     }
     _opgg_build_cache[cache_key] = (now, result)
     return result

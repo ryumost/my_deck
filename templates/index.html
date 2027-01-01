@@ -1095,6 +1095,83 @@
       grid-template-columns: 1fr 1fr;
       gap: 8px;
     }
+    .item-stat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .item-stat-row {
+      background: #1c1f27;
+      border: 1px solid #2a2e38;
+      border-radius: 10px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .item-stat-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .item-stat-left img {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #0f1116;
+      flex-shrink: 0;
+    }
+    .item-stat-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f4f4f5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .item-stat-rates {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .rate-pick {
+      color: #94a3b8;
+    }
+    .rate-win {
+      color: #4ade80;
+      min-width: 52px;
+      text-align: right;
+    }
+    .rate-win.low {
+      color: #fbbf24;
+    }
+    .aug-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 1px;
+    }
+    .aug-sub-rate {
+      font-size: 10px;
+      font-weight: 600;
+      color: #94a3b8;
+      font-variant-numeric: tabular-nums;
+    }
+    .build-grid.single-col {
+      grid-template-columns: 1fr;
+    }
+    .build-grid.single-col .item-stat-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
     .lol-champ-thumb {
       width: 26px;
       height: 26px;
@@ -1964,24 +2041,29 @@ function resizeCanvas() {
       window.open(currentOpggBuildUrl, "_blank", "noopener");
       showToast("OP.GG 상세 빌드 페이지를 열었습니다.");
     }
-    function renderItemRows(rows, showArrow = true) {
-      if (!rows || !rows.length) {
-        return `<div class="lol-empty-sub">데이터 없음</div>`;
+    function renderItemStats(items) {
+      if (!items || !items.length) {
+        return `<div class="lol-empty-sub">아이템 통계 없음</div>`;
       }
-      return rows.map((row) => {
-        const items = row.items || [];
-        const iconsHtml = items.map((it, idx) => `
-          ${idx > 0 && showArrow ? '<span class="item-arrow">→</span>' : ''}
-          <img src="${escapeHtml(it.icon)}" alt="${escapeHtml(it.name)}" title="${escapeHtml(it.name)}" />
-        `).join("");
-        const namesText = items.map((it) => it.name).join(showArrow ? " → " : " + ");
-        return `
-          <div class="item-build-row">
-            <div class="item-icons-line">${iconsHtml}</div>
-            <div class="item-names-line">${escapeHtml(namesText)}</div>
-          </div>
-        `;
-      }).join("");
+      return `
+        <div class="item-stat-list">
+          ${items.map((it) => {
+            const winCls = (it.win_rate !== null && it.win_rate < 50) ? "low" : "";
+            return `
+              <div class="item-stat-row">
+                <div class="item-stat-left">
+                  <img src="${escapeHtml(it.icon)}" alt="${escapeHtml(it.name)}" />
+                  <span class="item-stat-name">${escapeHtml(it.name)}</span>
+                </div>
+                <div class="item-stat-rates">
+                  <span class="rate-pick">선택 ${it.pick_rate}%</span>
+                  <span class="rate-win ${winCls}">승률 ${it.win_rate}%</span>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
     }
     async function fetchLolBuild() {
       const badge = document.getElementById("lolPhaseBadge");
@@ -2033,41 +2115,46 @@ function resizeCanvas() {
         }
 
         const augs = b.augments || [];
+        const items = b.items || [];
         const hasAug = augs.length > 0;
-        const leftHtml = hasAug
-          ? `
+
+        if (hasAug) {
+          const leftHtml = `
             <div class="build-sec-title"><span>추천 증강</span><span>TOP ${augs.length}</span></div>
             <div class="aug-grid">
               ${augs.map((a) => `
                 <div class="aug-chip" title="${escapeHtml(a.name)}">
                   <img src="${escapeHtml(a.icon)}" alt="${escapeHtml(a.name)}" />
-                  <span>${escapeHtml(a.name)}</span>
+                  <div class="aug-meta">
+                    <span>${escapeHtml(a.name)}</span>
+                    ${(a.pick_rate !== null && a.win_rate !== null)
+                      ? `<span class="aug-sub-rate">선택 ${a.pick_rate}% · 승률 ${a.win_rate}%</span>`
+                      : ""}
+                  </div>
                 </div>
               `).join("")}
             </div>
-            ${(b.boots && b.boots.length) ? `
-              <div class="build-sec-title" style="margin-top:4px;"><span>추천 신발</span></div>
-              ${renderItemRows(b.boots, false)}
-            ` : ""}
-          `
-          : `
-            <div class="build-sec-title"><span>시작 아이템</span></div>
-            ${renderItemRows(b.starter_items, false)}
-            <div class="build-sec-title" style="margin-top:4px;"><span>추천 신발</span></div>
-            ${renderItemRows(b.boots, false)}
           `;
-
-        const rightHtml = `
-          <div class="build-sec-title"><span>핵심 아이템 빌드</span><span>OP.GG 추천</span></div>
-          ${renderItemRows(b.core_items, true)}
-        `;
-
-        body.innerHTML = `
-          <div class="build-grid">
-            <div class="build-col">${leftHtml}</div>
-            <div class="build-col">${rightHtml}</div>
-          </div>
-        `;
+          const rightHtml = `
+            <div class="build-sec-title"><span>추천 아이템</span><span>선택률 · 승률</span></div>
+            ${renderItemStats(items)}
+          `;
+          body.innerHTML = `
+            <div class="build-grid">
+              <div class="build-col">${leftHtml}</div>
+              <div class="build-col">${rightHtml}</div>
+            </div>
+          `;
+        } else {
+          body.innerHTML = `
+            <div class="build-grid single-col">
+              <div class="build-col">
+                <div class="build-sec-title"><span>추천 아이템</span><span>선택률 · 승률</span></div>
+                ${renderItemStats(items)}
+              </div>
+            </div>
+          `;
+        }
         showToast(`${d.champion} (${d.mode_label}) 추천 빌드를 불러왔습니다.`);
       } catch (e) {
         currentOpggBuildUrl = "";
