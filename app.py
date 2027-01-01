@@ -1314,9 +1314,18 @@ def _fetch_opgg_build(slug, mode):
             parts.append(c)
     txt = "".join(parts)
 
-    # 1) 추천 증강 (아레나 / 칼바람: 아수라장)
+    # 1) 추천 증강 (아레나: name+image_url / 칼바람 아수라장: src+alt)
     augments = []
     seen_aug = set()
+    for m in re.finditer(
+        r'"name":"([^"]+)"[^}]{0,120}"image_url":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*augment[^"]*\.png(?:\?[^"]*)?)"',
+        txt,
+        re.I,
+    ):
+        alt, img = m.group(1), m.group(2)
+        if alt not in seen_aug:
+            seen_aug.add(alt)
+            augments.append({"name": alt, "icon": img})
     for m in re.finditer(
         r'"src":"(https://opgg-static\.akamaized\.net/meta/images/lol/[^"]*augment[^"]*\.png(?:\?[^"]*)?)"[^}]{0,140}"alt":"([^"]+)"',
         txt,
