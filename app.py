@@ -94,6 +94,14 @@ state = {
         "time": None,
         "name": "노바 5X",
     },
+    "temps": {
+        "gpu": None,
+        "gpu_name": "GPU",
+        "cpu": None,
+        "mb": None,
+        "ssd": [],
+        "source": "nvidia-smi",
+    },
 }
 
 # 날씨 캐시 (10분 주기 갱신)
@@ -463,14 +471,14 @@ def _cpu_sync_loop():
 
 
 def _gpu_sync_loop():
-    """nvidia-smi를 창 없이(CREATE_NO_WINDOW) 호출해 GPU 사용률 실시간 갱신"""
+    """nvidia-smi를 창 없이(CREATE_NO_WINDOW) 호출해 GPU 사용률 및 온도 실시간 갱신"""
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     while True:
         try:
             res = subprocess.run(
                 [
                     "nvidia-smi",
-                    "--query-gpu=utilization.gpu",
+                    "--query-gpu=utilization.gpu,temperature.gpu,name",
                     "--format=csv,noheader,nounits",
                 ],
                 capture_output=True,
@@ -480,12 +488,98 @@ def _gpu_sync_loop():
             )
             if res.returncode == 0 and res.stdout.strip():
                 first_line = res.stdout.strip().splitlines()[0].strip()
-                state["gpu"] = int(float(first_line))
+                parts = [p.strip() for p in first_line.split(",")]
+                if len(parts) >= 1 and parts[0]:
+                    state["gpu"] = int(float(parts[0]))
+                if len(parts) >= 2 and parts[1]:
+                    state["temps"]["gpu"] = round(float(parts[1]), 1)
+                if len(parts) >= 3 and parts[2]:
+                    state["temps"]["gpu_name"] = parts[2].replace("NVIDIA GeForce ", "")
             else:
                 state["gpu"] = None
+                state["temps"]["gpu"] = None
         except Exception:
             state["gpu"] = None
+            state["temps"]["gpu"] = None
         time.sleep(2.0)
+
+
+def _read_hwm_temps_via_wmi():
+    """LibreHardwareMonitor / OpenHardwareMonitor WMI에서 CPU·메인보드·SSD 온도 조회"""
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    ps_script = (
+        "$ErrorActionPreference='SilentlyContinue';"
+        "foreach($ns in 'root/LibreHardwareMonitor','root/OpenHardwareMonitor'){"
+        "$hw = Get-CimInstance -Namespace $ns -ClassName Hardware;"
+        "if(-not $hw){continue};"
+        "$hwMap=@{}; foreach($h in $hw){$hwMap[$h.Identifier]=$h};"
+        "$sensors = Get-CimInstance -Namespace $ns -ClassName Sensor | Where-Object {$_.SensorType -eq 'Temperature'};"
+        "if($sensors){"
+        "$out = foreach($s in $sensors){"
+        "$p=$hwMap[$s.Parent];"
+        "[PSCustomObject]@{ns=$ns;name=$s.Name;val=[math]::Round([double]$s.Value,1);hwType=$p.HardwareType;hwName=$p.Name}"
+        "};"
+        "$out | ConvertTo-Json -Compress; break"
+        "}}"
+    )
+    try:
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            capture_output=True,
+            text=True,
+            creationflags=flags,
+            timeout=5,
+        )
+        raw = (res.stdout or "").strip()
+        if not raw:
+            return None
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            data = [data]
+        return data
+    except Exception:
+        return None
+
+
+def _temp_sync_loop():
+    """10초 주기로 LibreHardwareMonitor/OpenHardwareMonitor WMI에서 부품 온도 갱신"""
+    while True:
+        sensors = _read_hwm_temps_via_wmi()
+        if sensors:
+            ns = sensors[0].get("ns", "")
+            src = "LibreHardwareMonitor" if "Libre" in ns else "OpenHardwareMonitor"
+            cpu_temp = None
+            mb_temp = None
+            ssd_list = []
+
+            for s in sensors:
+                hw_type = str(s.get("hwType") or "").lower()
+                hw_name = str(s.get("hwName") or "").strip()
+                name = str(s.get("name") or "").lower()
+                val = s.get("val")
+                if val is None or val <= 0 or val > 130:
+                    continue
+
+                if "cpu" in hw_type:
+                    if cpu_temp is None or any(k in name for k in ("package", "tctl", "tdie", "average")):
+                        cpu_temp = val
+                elif "mainboard" in hw_type or "motherboard" in hw_type or "superio" in hw_type:
+                    if mb_temp is None and any(k in name for k in ("temperature", "system", "motherboard", "mainboard", "chipset")):
+                        mb_temp = val
+                elif "storage" in hw_type or "hdd" in hw_type or "ssd" in hw_type:
+                    if "temperature" in name and not any(x["name"] == hw_name for x in ssd_list):
+                        ssd_list.append({"name": hw_name or "SSD", "temp": val})
+
+            state["temps"]["cpu"] = cpu_temp
+            state["temps"]["mb"] = mb_temp
+            state["temps"]["ssd"] = ssd_list[:3]
+            state["temps"]["source"] = src
+        else:
+            state["temps"]["cpu"] = None
+            state["temps"]["mb"] = None
+            state["temps"]["ssd"] = []
+            state["temps"]["source"] = "nvidia-smi"
+        time.sleep(10.0)
 
 
 def _audio_sync_loop():
@@ -867,6 +961,7 @@ def get_stats():
         "media": state["media"],
         "mouse_battery": state["mouse_battery"],
         "headset_battery": state["headset_battery"],
+        "temps": state["temps"],
     })
 
 
@@ -1153,6 +1248,7 @@ if __name__ == "__main__":
     threading.Thread(target=_media_sync_loop, daemon=True).start()
     threading.Thread(target=_mouse_battery_sync_loop, daemon=True).start()
     threading.Thread(target=_headset_battery_sync_loop, daemon=True).start()
+    threading.Thread(target=_temp_sync_loop, daemon=True).start()
 
     ip = get_local_ip()
     url = f"http://{ip}:5000"
