@@ -509,6 +509,7 @@
       border-color: rgba(var(--accent), 0.7);
     }
     .deck-btn .btn-icon {
+      height: 34px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -586,9 +587,12 @@
       animation: btnRippleExpand 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       z-index: 0;
     }
-    .deck-btn > :not(.btn-ripple),
+    .deck-btn > :not(.btn-ripple):not(.btn-sub),
     .media-btn > :not(.btn-ripple) {
       position: relative;
+      z-index: 1;
+    }
+    .deck-btn > .btn-sub {
       z-index: 1;
     }
     @keyframes btnRippleExpand {
@@ -1990,8 +1994,9 @@ function resizeCanvas() {
           updateSpkUI(data.muted);
           showToast(data.muted ? "스피커를 음소거했습니다." : "스피커 음소거를 해제했습니다.");
         } else if (action === "audio_output" && data.device) {
-          document.getElementById("audioDevice").textContent = data.device;
-          showToast(`출력 장치 변경: ${data.device}`);
+          const shortDev = formatShortDeviceName(data.device);
+          document.getElementById("audioDevice").textContent = shortDev;
+          showToast(`출력 장치 변경: ${shortDev}`);
         } else {
           showToast(ACTION_TOAST_MAP[action] || `${action} 실행 완료`);
         }
@@ -2004,6 +2009,13 @@ function resizeCanvas() {
         }
         showToast("PC 서버와 연결할 수 없습니다.", true);
       }
+    }
+
+    // 오디오 장치명에서 (괄호) 부분 제거
+    function formatShortDeviceName(name) {
+      if (!name) return "";
+      const stripped = String(name).replace(/\s*\([^)]*\)/g, "").trim();
+      return stripped || name;
     }
 
     // 상태 주기적 조회 (1초마다)
@@ -2056,7 +2068,7 @@ function resizeCanvas() {
 
         // 오디오 기기명 & 음소거 상태
         if (d.audio_device) {
-          document.getElementById("audioDevice").textContent = d.audio_device;
+          document.getElementById("audioDevice").textContent = formatShortDeviceName(d.audio_device);
         }
         updateMicUI(d.mic_muted);
         updateSpkUI(d.speaker_muted);
