@@ -1263,10 +1263,6 @@
         </div>
         <div class="stat-bar-bg"><div class="stat-bar-fill bar-cpu" id="cpuBar" style="width:0%"></div></div>
       </div>
-      <div class="stat-item">
-        <div class="stat-header"><span>RAM</span><span id="ramVal">0%</span></div>
-        <div class="stat-bar-bg"><div class="stat-bar-fill bar-ram" id="ramBar" style="width:0%"></div></div>
-      </div>
       <div class="stat-item" id="gpuWrap">
         <div class="stat-header">
           <span>GPU</span>
@@ -1276,6 +1272,10 @@
           </span>
         </div>
         <div class="stat-bar-bg"><div class="stat-bar-fill bar-gpu" id="gpuBar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-header"><span>RAM</span><span id="ramVal">0%</span></div>
+        <div class="stat-bar-bg"><div class="stat-bar-fill bar-ram" id="ramBar" style="width:0%"></div></div>
       </div>
       <!-- 추가 부품 온도 (메인보드 / SSD 감지 시 표시) -->
       <div class="extra-temps-row" id="extraTempsRow"></div>
@@ -2026,16 +2026,19 @@ function resizeCanvas() {
         document.getElementById("statusDot").classList.remove("offline");
         document.getElementById("statusText").textContent = "연결됨";
 
-        // CPU / RAM / GPU
-        document.getElementById("cpuVal").textContent = `${d.cpu}%`;
-        document.getElementById("cpuBar").style.width = `${d.cpu}%`;
-        document.getElementById("ramVal").textContent = `${d.ram}%`;
-        document.getElementById("ramBar").style.width = `${d.ram}%`;
+        // CPU / GPU / RAM (정수 표기)
+        const cpuInt = Math.round(Number(d.cpu) || 0);
+        const ramInt = Math.round(Number(d.ram) || 0);
+        document.getElementById("cpuVal").textContent = `${cpuInt}%`;
+        document.getElementById("cpuBar").style.width = `${cpuInt}%`;
+        document.getElementById("ramVal").textContent = `${ramInt}%`;
+        document.getElementById("ramBar").style.width = `${ramInt}%`;
 
         if (d.gpu !== null && d.gpu !== undefined) {
+          const gpuInt = Math.round(Number(d.gpu) || 0);
           document.getElementById("gpuWrap").style.opacity = "1";
-          document.getElementById("gpuVal").textContent = `${d.gpu}%`;
-          document.getElementById("gpuBar").style.width = `${d.gpu}%`;
+          document.getElementById("gpuVal").textContent = `${gpuInt}%`;
+          document.getElementById("gpuBar").style.width = `${gpuInt}%`;
         } else {
           document.getElementById("gpuVal").textContent = "N/A";
           document.getElementById("gpuBar").style.width = "0%";
