@@ -1204,26 +1204,39 @@
       min-height: 0;
       overflow: hidden;
     }
-    .loa-table-head {
+    .loa-grid {
+      flex: 1;
+      min-height: 0;
       display: grid;
       grid-template-columns: 1.45fr 1fr 1px repeat(6, 1fr);
-      gap: 6px;
-      padding: 0 4px;
+      grid-template-rows: auto repeat(6, 1fr);
+      column-gap: 6px;
+      row-gap: 6px;
+      align-items: stretch;
+    }
+    .loa-head-cell {
       font-size: 11px;
       font-weight: 800;
       color: #94a3b8;
       text-align: center;
+      padding: 2px 2px 4px;
+      display: flex;
       align-items: center;
-      flex-shrink: 0;
+      justify-content: center;
     }
-    .loa-table-head > :first-child {
-      text-align: left;
-      padding-left: 6px;
+    .loa-head-cell.first {
+      justify-content: flex-start;
+      padding-left: 8px;
+    }
+    .loa-head-cell.daily {
+      color: #60a5fa;
     }
     .loa-daily-sep {
+      grid-column: 3;
+      grid-row: 1 / -1;
       width: 1px;
       height: 100%;
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.16);
       border-radius: 999px;
     }
     .loa-head-daily-btn {
@@ -1245,24 +1258,18 @@
       --accent: 74, 222, 128;
       transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
+    .loa-head-daily-btn.daily-accent {
+      --accent: 96, 165, 250;
+    }
     .loa-head-daily-btn.done {
       background: rgba(34, 197, 94, 0.18);
       border-color: rgba(34, 197, 94, 0.55);
       color: #4ade80;
     }
-    .loa-rows {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-rows: repeat(6, 1fr);
-      gap: 6px;
-    }
-    .loa-row {
-      display: grid;
-      grid-template-columns: 1.45fr 1fr 1px repeat(6, 1fr);
-      gap: 6px;
-      align-items: stretch;
-      min-height: 0;
+    .loa-head-daily-btn.daily-accent.done {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: rgba(96, 165, 250, 0.65);
+      color: #60a5fa;
     }
     .loa-char-cell {
       background: #13151a;
@@ -1325,6 +1332,14 @@
       border-color: rgba(34, 197, 94, 0.55);
       color: #4ade80;
     }
+    .loa-chk-btn.daily-btn {
+      --accent: 96, 165, 250;
+    }
+    .loa-chk-btn.daily-btn.done {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: rgba(96, 165, 250, 0.65);
+      color: #60a5fa;
+    }
     .loa-chk-btn.done.raid-btn {
       text-decoration: line-through;
     }
@@ -1344,6 +1359,11 @@
       background: #22c55e;
       border-color: #4ade80;
       color: #07120a;
+    }
+    .loa-chk-btn.daily-btn.done .loa-chk-dot {
+      background: #3b82f6;
+      border-color: #60a5fa;
+      color: #ffffff;
     }
 
     /* FC 온라인 수수료 계산기 모달 */
@@ -1794,8 +1814,8 @@
       <div class="lol-header">
         <div class="lol-header-left">
           <span class="lol-title">로아 주간 숙제</span>
-          <button class="loa-head-daily-btn" id="loaIslandBtn" onclick="toggleLoaDaily('daily:island')">모험 섬</button>
-          <button class="loa-head-daily-btn" id="loaFieldBossBtn" onclick="toggleLoaDaily('daily:fieldboss')">필드보스</button>
+          <button class="loa-head-daily-btn daily-accent" id="loaIslandBtn" onclick="toggleLoaDaily('daily:island')">모험 섬</button>
+          <button class="loa-head-daily-btn" id="loaFieldBossBtn" onclick="toggleLoaDaily('weekly:fieldboss')">필드보스</button>
           <span class="lol-phase-badge" id="loaProgressBadge">불러오는 중...</span>
         </div>
         <div class="lol-actions">
@@ -1808,20 +1828,8 @@
         </div>
       </div>
 
-      <div class="loa-table-head">
-        <div>캐릭터 (전투력 TOP 6)</div>
-        <div>모험가 의뢰</div>
-        <div class="loa-daily-sep"></div>
-        <div>레이드 1</div>
-        <div>레이드 2</div>
-        <div>가디언프론티어</div>
-        <div>천상</div>
-        <div>증명</div>
-        <div>나침반</div>
-      </div>
-
-      <div class="loa-rows" id="loaRows">
-        <div class="lol-empty" style="grid-row: 1 / -1;">
+      <div class="loa-grid" id="loaRows">
+        <div class="lol-empty" style="grid-column: 1 / -1; grid-row: 1 / -1;">
           <div class="lol-empty-sub">제일님 원정대 정보를 불러오는 중...</div>
         </div>
       </div>
@@ -2245,9 +2253,9 @@ function resizeCanvas() {
         return;
       }
 
-      // 상단 모험 섬 / 필드보스 일일 버튼 상태 동기화
+      // 상단 모험 섬(일일) / 필드보스(주간) 버튼 상태 동기화
       const islandDone = Boolean(loaChecks["daily:island"]);
-      const fbDone = Boolean(loaChecks["daily:fieldboss"]);
+      const fbDone = Boolean(loaChecks["weekly:fieldboss"]);
       const islandBtn = document.getElementById("loaIslandBtn");
       const fbBtn = document.getElementById("loaFieldBossBtn");
       if (islandBtn) {
@@ -2262,36 +2270,50 @@ function resizeCanvas() {
       let total = loaChars.length * LOA_COLS.length + 2;
       let done = (islandDone ? 1 : 0) + (fbDone ? 1 : 0);
 
-      wrap.innerHTML = loaChars.map((c) => {
+      const headerHtml = `
+        <div class="loa-head-cell first" style="grid-column:1;grid-row:1;">캐릭터 (전투력 TOP 6)</div>
+        <div class="loa-head-cell daily" style="grid-column:2;grid-row:1;">모험가 의뢰</div>
+        <div class="loa-daily-sep"></div>
+        <div class="loa-head-cell" style="grid-column:4;grid-row:1;">레이드 1</div>
+        <div class="loa-head-cell" style="grid-column:5;grid-row:1;">레이드 2</div>
+        <div class="loa-head-cell" style="grid-column:6;grid-row:1;">가디언프론티어</div>
+        <div class="loa-head-cell" style="grid-column:7;grid-row:1;">천상</div>
+        <div class="loa-head-cell" style="grid-column:8;grid-row:1;">증명</div>
+        <div class="loa-head-cell" style="grid-column:9;grid-row:1;">나침반</div>
+      `;
+
+      const rowsHtml = loaChars.map((c, rIdx) => {
+        const gridRow = rIdx + 2;
         let charDone = 0;
-        const btnsHtml = LOA_COLS.map((col, idx) => {
+        const cellsHtml = LOA_COLS.map((col, cIdx) => {
+          const gridCol = cIdx === 0 ? 2 : cIdx + 3; // 3번 열은 연속 세로 구분선
           const key = `${c.name}:${col}`;
           const isDone = Boolean(loaChecks[key]);
           if (isDone) {
             done++;
             charDone++;
           }
-          const sep = idx === 1 ? `<div class="loa-daily-sep"></div>` : "";
           if (col === "raid1" || col === "raid2") {
             const label = col === "raid1" ? c.raid1 : c.raid2;
-            return `${sep}<button class="loa-chk-btn raid-btn ${isDone ? "done" : ""}" onclick="toggleLoaCell('${escapeHtml(c.name)}','${col}')">${escapeHtml(label)}</button>`;
+            return `<button class="loa-chk-btn raid-btn ${isDone ? "done" : ""}" style="grid-column:${gridCol};grid-row:${gridRow};" onclick="toggleLoaCell('${escapeHtml(c.name)}','${col}')">${escapeHtml(label)}</button>`;
           }
-          return `${sep}<button class="loa-chk-btn ${isDone ? "done" : ""}" onclick="toggleLoaCell('${escapeHtml(c.name)}','${col}')"><span class="loa-chk-dot">✓</span></button>`;
+          const dailyCls = col === "adventurer" ? "daily-btn" : "";
+          return `<button class="loa-chk-btn ${dailyCls} ${isDone ? "done" : ""}" style="grid-column:${gridCol};grid-row:${gridRow};" onclick="toggleLoaCell('${escapeHtml(c.name)}','${col}')"><span class="loa-chk-dot">✓</span></button>`;
         }).join("");
 
         const allDone = charDone === LOA_COLS.length;
         const cpStr = Math.round(c.cp || 0).toLocaleString("ko-KR");
         const ilvlStr = Math.floor(c.ilvl || 0);
         return `
-          <div class="loa-row">
-            <div class="loa-char-cell ${allDone ? "all-done" : ""}">
-              <div class="loa-char-name">${escapeHtml(c.name)}</div>
-              <div class="loa-char-meta">전투력 ${cpStr} · Lv.${ilvlStr}</div>
-            </div>
-            ${btnsHtml}
+          <div class="loa-char-cell ${allDone ? "all-done" : ""}" style="grid-column:1;grid-row:${gridRow};">
+            <div class="loa-char-name">${escapeHtml(c.name)}</div>
+            <div class="loa-char-meta">전투력 ${cpStr} · Lv.${ilvlStr}</div>
           </div>
+          ${cellsHtml}
         `;
       }).join("");
+
+      wrap.innerHTML = headerHtml + rowsHtml;
 
       const pct = total ? Math.round((done / total) * 100) : 0;
       badge.classList.toggle("ingame", done > 0);

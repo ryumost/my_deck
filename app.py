@@ -1727,7 +1727,8 @@ def _fetch_loa_top6_roster(main_char=LOA_MAIN_CHAR):
 
 
 def _is_daily_loa_key(key):
-    return key.endswith(":adventurer") or key.startswith("daily:")
+    """일일 숙제 (매일 오전 6시 초기화): 모험가 의뢰, 모험 섬만 해당 (필드보스 포함 나머지는 모두 주간)"""
+    return key.endswith(":adventurer") or key == "daily:island"
 
 
 def _load_loa_tasks_state():
