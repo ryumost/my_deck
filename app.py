@@ -18,6 +18,8 @@ import sqlite3
 import ctypes
 import faulthandler
 from ctypes import wintypes
+from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
 
 import psutil
 import pyautogui
@@ -68,7 +70,10 @@ SOUND_VOLUME_VIEW_PATH = (
     else os.path.join(RESOURCE_DIR, "SoundVolumeView.exe")
 )
 HEADSET_CACHE_PATH = os.path.join(DATA_DIR, "headset_battery_cache.json")
+LOA_ROSTER_CACHE_PATH = os.path.join(DATA_DIR, "loa_roster_cache.json")
+LOA_TASKS_STATE_PATH = os.path.join(DATA_DIR, "loa_tasks_state.json")
 CRASH_LOG_PATH = os.path.join(DATA_DIR, "crash.log")
+LOA_MAIN_CHAR = "제일님"
 
 # 네이티브 크래시(0xc0000005 등) 발생 시 정확한 스택트레이스 기록
 try:
@@ -1621,6 +1626,159 @@ def get_lol_build():
         "slug": slug,
         "build": build,
     })
+
+
+def _current_loa_week_key():
+    """매주 수요일 오전 6시(KST) 기준 로스트아크 주간 키 반환"""
+    kst = timezone(timedelta(hours=9))
+    now = datetime.now(kst)
+    shifted = now - timedelta(hours=6)
+    days_since_wed = (shifted.weekday() - 2) % 7
+    wed_start = (shifted - timedelta(days=days_since_wed)).date()
+    return wed_start.isoformat()
+
+
+def _assign_top2_raids(ilvl, cp):
+    """아이템 레벨/전투력 기준 최상위 레이드 1번·2번 자동 배정"""
+    if ilvl >= 1740 or cp >= 3500:
+        return "세르카 나메", "종막 하드"
+    if ilvl >= 1730 or cp >= 2500:
+        return "세르카 하드", "종막 하드"
+    if ilvl >= 1720:
+        return "4막 하드", "세르카 노말"
+    if ilvl >= 1710:
+        return "세르카 노말", "종막 노말"
+    if ilvl >= 1700:
+        return "4막 노말", "3막 하드"
+    if ilvl >= 1680:
+        return "3막 노말", "2막 하드"
+    return "2막 노말", "1막 하드"
+
+
+def _fetch_single_loa_profile(char_name):
+    url = f"https://lostark.game.onstove.com/Profile/Character/{urllib.parse.quote(char_name)}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36",
+            "Accept-Language": "ko-KR,ko;q=0.9",
+        },
+    )
+    html = urllib.request.urlopen(req, timeout=8).read().decode("utf-8", "ignore")
+
+    m_ilvl = re.search(r'장착 아이템 레벨</span>\s*<span><small>Lv\.</small>([\d,]+)(?:<small>(\.\d+)</small>)?', html)
+    ilvl = float((m_ilvl.group(1) + (m_ilvl.group(2) or "")).replace(",", "")) if m_ilvl else 0.0
+
+    m_cp = re.search(r'전투력</span>\s*<span>([\d,]+)(?:<small>(\.\d+)</small>)?', html)
+    cp = float((m_cp.group(1) + (m_cp.group(2) or "")).replace(",", "")) if m_cp else 0.0
+
+    raid1, raid2 = _assign_top2_raids(ilvl, cp)
+    return {
+        "name": char_name,
+        "ilvl": round(ilvl, 2),
+        "cp": round(cp, 2),
+        "raid1": raid1,
+        "raid2": raid2,
+    }
+
+
+def _fetch_loa_top6_roster(main_char=LOA_MAIN_CHAR):
+    """공식 로스트아크 전투정보실에서 원정대 캐릭터 조회 후 전투력 상위 6캐릭 반환"""
+    url0 = f"https://lostark.game.onstove.com/Profile/Character/{urllib.parse.quote(main_char)}"
+    req0 = urllib.request.Request(
+        url0,
+        headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "ko-KR,ko;q=0.9"},
+    )
+    html0 = urllib.request.urlopen(req0, timeout=8).read().decode("utf-8", "ignore")
+    chars = list(dict.fromkeys(
+        urllib.parse.unquote(c) for c in re.findall(r"location\.href='/Profile/Character/([^']+)'", html0)
+    ))
+    if main_char not in chars:
+        chars.insert(0, main_char)
+
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        profiles = list(ex.map(_fetch_single_loa_profile, chars))
+
+    profiles.sort(key=lambda x: (x["cp"], x["ilvl"]), reverse=True)
+    top6 = profiles[:6]
+    payload = {
+        "main_char": main_char,
+        "updated_at": datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M"),
+        "characters": top6,
+    }
+    try:
+        with open(LOA_ROSTER_CACHE_PATH, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+    return payload
+
+
+def _load_loa_tasks_state():
+    week_key = _current_loa_week_key()
+    try:
+        if os.path.exists(LOA_TASKS_STATE_PATH):
+            with open(LOA_TASKS_STATE_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if data.get("week_key") == week_key:
+                return data
+    except Exception:
+        pass
+    fresh = {"week_key": week_key, "checks": {}}
+    try:
+        with open(LOA_TASKS_STATE_PATH, "w", encoding="utf-8") as f:
+            json.dump(fresh, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+    return fresh
+
+
+@app.route("/api/loa/homework", methods=["GET"])
+def get_loa_homework():
+    """제일님 원정대 전투력 상위 6캐릭 + 주간 숙제 체크 상태 조회 (refresh=1 시 전투정보실 갱신)"""
+    force_refresh = request.args.get("refresh") == "1"
+    roster = None
+    if not force_refresh and os.path.exists(LOA_ROSTER_CACHE_PATH):
+        try:
+            with open(LOA_ROSTER_CACHE_PATH, "r", encoding="utf-8") as f:
+                roster = json.load(f)
+        except Exception:
+            roster = None
+
+    if not roster or not roster.get("characters"):
+        try:
+            roster = _fetch_loa_top6_roster(LOA_MAIN_CHAR)
+        except Exception as e:
+            return jsonify({"ok": False, "error": f"원정대 조회 실패: {e}"}), 500
+
+    task_state = _load_loa_tasks_state()
+    return jsonify({
+        "ok": True,
+        "week_key": task_state["week_key"],
+        "updated_at": roster.get("updated_at"),
+        "characters": roster.get("characters", []),
+        "checks": task_state.get("checks", {}),
+    })
+
+
+@app.route("/api/loa/homework/toggle", methods=["POST"])
+def toggle_loa_homework():
+    """개별 체크 토글 또는 전체 초기화 저장"""
+    try:
+        body = request.get_json(silent=True) or {}
+        task_state = _load_loa_tasks_state()
+        if body.get("reset"):
+            task_state["checks"] = {}
+        else:
+            key = str(body.get("key") or "")
+            val = bool(body.get("done"))
+            if key:
+                task_state["checks"][key] = val
+        with open(LOA_TASKS_STATE_PATH, "w", encoding="utf-8") as f:
+            json.dump(task_state, f, ensure_ascii=False, indent=2)
+        return jsonify({"ok": True, "week_key": task_state["week_key"], "checks": task_state["checks"]})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
 
 
 def create_tray_icon():

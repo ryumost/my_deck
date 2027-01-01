@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 *.pyo
 headset_battery_cache.json
+loa_roster_cache.json
+loa_tasks_state.json
 crash.log
 *.lnk
 build/
