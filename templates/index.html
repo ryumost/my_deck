@@ -264,9 +264,62 @@
     .stat-header {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       font-size: 12px;
       font-weight: 700;
       color: #d4d4d8;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-val-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .stat-temp {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #38bdf8;
+    }
+    .stat-temp.ok {
+      background: rgba(74, 222, 128, 0.14);
+      color: #4ade80;
+    }
+    .stat-temp.warm {
+      background: rgba(251, 191, 36, 0.16);
+      color: #fbbf24;
+    }
+    .stat-temp.hot {
+      background: rgba(248, 113, 113, 0.18);
+      color: #f87171;
+    }
+    .stat-temp.na {
+      display: none;
+    }
+    .extra-temps-row {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #a1a1aa;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .extra-temps-row.show {
+      display: flex;
+    }
+    .extra-temp-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .extra-temp-chip b {
+      color: #e4e4e7;
     }
     .stat-bar-bg {
       width: 100%;
@@ -927,157 +980,6 @@
       white-space: nowrap;
     }
 
-    /* 4페이지: PC 부품 온도 모니터 */
-    .temp-panel {
-      background: #181a1f;
-      border: 1px solid #262930;
-      border-radius: 18px;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      height: 100%;
-      min-height: 0;
-    }
-    .temp-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-shrink: 0;
-    }
-    .temp-title {
-      font-size: 15px;
-      font-weight: 800;
-      color: #f4f4f5;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-    }
-    .temp-title svg {
-      width: 17px;
-      height: 17px;
-      color: #fbbf24;
-    }
-    .temp-source-badge {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: #23252b;
-      border: 1px solid #32353e;
-      color: #a1a1aa;
-    }
-    .temp-grid {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      grid-template-rows: 1fr 1fr;
-      gap: 10px;
-    }
-    .temp-card {
-      background: #13151a;
-      border: 1px solid #262930;
-      border-radius: 14px;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      --t-color: #38bdf8;
-    }
-    .temp-card.ok { --t-color: #4ade80; }
-    .temp-card.warm { --t-color: #fbbf24; }
-    .temp-card.hot {
-      --t-color: #f87171;
-      border-color: rgba(248, 113, 113, 0.5);
-      box-shadow: inset 0 0 18px rgba(248, 113, 113, 0.12);
-    }
-    .temp-card.na { --t-color: #52525b; }
-    .temp-card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .temp-card-name {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      font-weight: 700;
-      color: #d4d4d8;
-    }
-    .temp-card-name svg {
-      width: 16px;
-      height: 16px;
-      color: var(--t-color);
-    }
-    .temp-card-sub {
-      font-size: 10px;
-      font-weight: 600;
-      color: #71717a;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 120px;
-    }
-    .temp-card-val {
-      font-size: 32px;
-      font-weight: 900;
-      color: var(--t-color);
-      font-variant-numeric: tabular-nums;
-      line-height: 1.05;
-    }
-    .temp-card-unit {
-      font-size: 16px;
-      font-weight: 700;
-      color: #a1a1aa;
-      margin-left: 2px;
-    }
-    .temp-bar-bg {
-      width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: #23262e;
-      overflow: hidden;
-    }
-    .temp-bar-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: var(--t-color);
-      transition: width 0.4s ease, background 0.3s ease;
-    }
-    .temp-ssd-list {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #d4d4d8;
-      font-variant-numeric: tabular-nums;
-    }
-    .temp-ssd-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    .temp-ssd-name {
-      color: #a1a1aa;
-      font-weight: 600;
-      font-size: 11px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .temp-footer-note {
-      font-size: 11px;
-      color: #71717a;
-      text-align: center;
-      flex-shrink: 0;
-    }
-
     /* FC 온라인 수수료 계산기 모달 */
     .modal-backdrop {
       position: fixed;
@@ -1344,7 +1246,13 @@
     <!-- 시스템 및 네트워크 모니터 -->
     <div class="card stats-card">
       <div class="stat-item">
-        <div class="stat-header"><span>CPU</span><span id="cpuVal">0%</span></div>
+        <div class="stat-header">
+          <span>CPU</span>
+          <span class="stat-val-group">
+            <span class="stat-temp na" id="cpuTempVal">--°</span>
+            <span id="cpuVal">0%</span>
+          </span>
+        </div>
         <div class="stat-bar-bg"><div class="stat-bar-fill bar-cpu" id="cpuBar" style="width:0%"></div></div>
       </div>
       <div class="stat-item">
@@ -1352,9 +1260,17 @@
         <div class="stat-bar-bg"><div class="stat-bar-fill bar-ram" id="ramBar" style="width:0%"></div></div>
       </div>
       <div class="stat-item" id="gpuWrap">
-        <div class="stat-header"><span>GPU</span><span id="gpuVal">--%</span></div>
+        <div class="stat-header">
+          <span>GPU</span>
+          <span class="stat-val-group">
+            <span class="stat-temp na" id="gpuTempVal">--°</span>
+            <span id="gpuVal">--%</span>
+          </span>
+        </div>
         <div class="stat-bar-bg"><div class="stat-bar-fill bar-gpu" id="gpuBar" style="width:0%"></div></div>
       </div>
+      <!-- 추가 부품 온도 (메인보드 / SSD 감지 시 표시) -->
+      <div class="extra-temps-row" id="extraTempsRow"></div>
       <!-- 네트워크 그래프 영역 -->
       <div class="net-container">
         <div class="net-info">
@@ -1552,56 +1468,6 @@
     </div>
   </div>
 
-  <!-- 4페이지: PC 부품 온도 모니터 -->
-  <div class="page-panel" id="page-temp">
-    <div class="temp-panel">
-      <div class="temp-header">
-        <span class="temp-title"><i data-lucide="thermometer"></i><span>PC 부품 온도</span></span>
-        <span class="temp-source-badge" id="tempSourceBadge">센서: nvidia-smi</span>
-      </div>
-      <div class="temp-grid">
-        <div class="temp-card na" id="tempCpuCard">
-          <div class="temp-card-top">
-            <span class="temp-card-name"><i data-lucide="cpu"></i>CPU</span>
-            <span class="temp-card-sub" id="tempCpuSub">센서 대기</span>
-          </div>
-          <div class="temp-card-val"><span id="tempCpuVal">--</span><span class="temp-card-unit">°C</span></div>
-          <div class="temp-bar-bg"><div class="temp-bar-fill" id="tempCpuBar"></div></div>
-        </div>
-
-        <div class="temp-card na" id="tempGpuCard">
-          <div class="temp-card-top">
-            <span class="temp-card-name"><i data-lucide="gpu"></i>GPU</span>
-            <span class="temp-card-sub" id="tempGpuSub">RTX</span>
-          </div>
-          <div class="temp-card-val"><span id="tempGpuVal">--</span><span class="temp-card-unit">°C</span></div>
-          <div class="temp-bar-bg"><div class="temp-bar-fill" id="tempGpuBar"></div></div>
-        </div>
-
-        <div class="temp-card na" id="tempMbCard">
-          <div class="temp-card-top">
-            <span class="temp-card-name"><i data-lucide="circuit-board"></i>메인보드</span>
-            <span class="temp-card-sub" id="tempMbSub">센서 대기</span>
-          </div>
-          <div class="temp-card-val"><span id="tempMbVal">--</span><span class="temp-card-unit">°C</span></div>
-          <div class="temp-bar-bg"><div class="temp-bar-fill" id="tempMbBar"></div></div>
-        </div>
-
-        <div class="temp-card na" id="tempSsdCard">
-          <div class="temp-card-top">
-            <span class="temp-card-name"><i data-lucide="hard-drive"></i>SSD / NVMe</span>
-            <span class="temp-card-sub" id="tempSsdSub">센서 대기</span>
-          </div>
-          <div class="temp-ssd-list" id="tempSsdList">
-            <div class="temp-card-val">--<span class="temp-card-unit">°C</span></div>
-          </div>
-          <div class="temp-bar-bg"><div class="temp-bar-fill" id="tempSsdBar"></div></div>
-        </div>
-      </div>
-      <div class="temp-footer-note" id="tempFooterNote">GPU는 실시간 측정 · CPU/메인보드/SSD는 LibreHardwareMonitor 실행 시 자동 표시됩니다</div>
-    </div>
-  </div>
-
   </div> <!-- /.pages-carousel -->
 
   <!-- 하단 페이지 인디케이터 점 -->
@@ -1609,7 +1475,6 @@
     <button class="page-dot active" data-index="0" onclick="switchPage('main')" aria-label="메인 페이지"></button>
     <button class="page-dot" data-index="1" onclick="switchPage('game')" aria-label="게임 페이지"></button>
     <button class="page-dot" data-index="2" onclick="switchPage('lol')" aria-label="롤 인게임 페이지"></button>
-    <button class="page-dot" data-index="3" onclick="switchPage('temp')" aria-label="PC 온도 페이지"></button>
   </div>
 
   <!-- FC 온라인 수수료 계산기 모달 -->
@@ -1844,8 +1709,8 @@ function resizeCanvas() {
     }
 
     // 페이지 전환 (좌우 슬라이딩 캐러셀 + 하단 점 인디케이터)
-    const PAGE_ORDER = ["main", "game", "lol", "temp"];
-    const PAGE_NAMES = { main: "메인", game: "게임", lol: "롤 인게임", temp: "PC 온도" };
+    const PAGE_ORDER = ["main", "game", "lol"];
+    const PAGE_NAMES = { main: "메인", game: "게임", lol: "롤 인게임" };
     const carousel = document.getElementById("pagesCarousel");
     let currentPageIdx = 0;
 
@@ -2243,66 +2108,44 @@ function resizeCanvas() {
           }
         }
 
-        // PC 부품 온도
+        // PC 부품 온도 (사용량 카드에 통합 표시)
         if (d.temps) {
           const t = d.temps;
-          document.getElementById("tempSourceBadge").textContent = `센서: ${t.source || "nvidia-smi"}`;
-
-          const applyTempCard = (cardId, valId, barId, subId, temp, subText, naText) => {
-            const card = document.getElementById(cardId);
-            const valEl = document.getElementById(valId);
-            const barEl = document.getElementById(barId);
-            const subEl = document.getElementById(subId);
-            card.classList.remove("ok", "warm", "hot", "na");
+          const applyTempPill = (elId, temp) => {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            el.classList.remove("ok", "warm", "hot", "na");
             if (typeof temp === "number" && temp > 0) {
-              valEl.textContent = Math.round(temp);
-              barEl.style.width = `${Math.max(4, Math.min(100, temp))}%`;
-              if (temp >= 85) card.classList.add("hot");
-              else if (temp >= 70) card.classList.add("warm");
-              else if (temp >= 55) card.classList.add("ok");
-              if (subEl) subEl.textContent = subText;
+              el.textContent = `${Math.round(temp)}°C`;
+              if (temp >= 85) el.classList.add("hot");
+              else if (temp >= 70) el.classList.add("warm");
+              else if (temp >= 55) el.classList.add("ok");
             } else {
-              valEl.textContent = "--";
-              barEl.style.width = "0%";
-              card.classList.add("na");
-              if (subEl) subEl.textContent = naText;
+              el.textContent = "--°";
+              el.classList.add("na");
             }
           };
 
-          applyTempCard("tempGpuCard", "tempGpuVal", "tempGpuBar", "tempGpuSub", t.gpu, t.gpu_name || "GPU", "센서 대기");
-          applyTempCard("tempCpuCard", "tempCpuVal", "tempCpuBar", "tempCpuSub", t.cpu, "실시간", "센서 대기");
-          applyTempCard("tempMbCard", "tempMbVal", "tempMbBar", "tempMbSub", t.mb, "실시간", "센서 대기");
+          applyTempPill("cpuTempVal", t.cpu);
+          applyTempPill("gpuTempVal", t.gpu);
 
-          const ssdCard = document.getElementById("tempSsdCard");
-          const ssdList = document.getElementById("tempSsdList");
-          const ssdBar = document.getElementById("tempSsdBar");
-          const ssdSub = document.getElementById("tempSsdSub");
-          ssdCard.classList.remove("ok", "warm", "hot", "na");
-          if (Array.isArray(t.ssd) && t.ssd.length > 0) {
-            const maxSsd = Math.max(...t.ssd.map((x) => x.temp || 0));
-            ssdSub.textContent = `${t.ssd.length}개 감지`;
-            ssdBar.style.width = `${Math.max(4, Math.min(100, maxSsd))}%`;
-            if (maxSsd >= 70) ssdCard.classList.add("hot");
-            else if (maxSsd >= 55) ssdCard.classList.add("warm");
-            else if (maxSsd >= 40) ssdCard.classList.add("ok");
-            ssdList.innerHTML = t.ssd.map((x) => `
-              <div class="temp-ssd-row">
-                <span class="temp-ssd-name">${escapeHtml(x.name)}</span>
-                <span>${Math.round(x.temp)}°C</span>
-              </div>
-            `).join("");
-          } else {
-            ssdCard.classList.add("na");
-            ssdSub.textContent = "센서 대기";
-            ssdBar.style.width = "0%";
-            ssdList.innerHTML = `<div class="temp-card-val">--<span class="temp-card-unit">°C</span></div>`;
+          const extraRow = document.getElementById("extraTempsRow");
+          const chips = [];
+          if (typeof t.mb === "number" && t.mb > 0) {
+            chips.push(`<span class="extra-temp-chip">MB <b>${Math.round(t.mb)}°C</b></span>`);
           }
-
-          const note = document.getElementById("tempFooterNote");
-          if (t.cpu !== null || t.mb !== null || (t.ssd && t.ssd.length > 0)) {
-            note.textContent = `실시간 센서 연결됨 (${t.source})`;
+          if (Array.isArray(t.ssd) && t.ssd.length > 0) {
+            t.ssd.slice(0, 2).forEach((s, i) => {
+              const label = t.ssd.length > 1 ? `SSD${i + 1}` : "SSD";
+              chips.push(`<span class="extra-temp-chip">${label} <b>${Math.round(s.temp)}°C</b></span>`);
+            });
+          }
+          if (chips.length > 0) {
+            extraRow.innerHTML = chips.join("");
+            extraRow.classList.add("show");
           } else {
-            note.textContent = "GPU는 실시간 측정 · CPU/메인보드/SSD는 LibreHardwareMonitor 실행 시 자동 표시됩니다";
+            extraRow.innerHTML = "";
+            extraRow.classList.remove("show");
           }
         }
 
