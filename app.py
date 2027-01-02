@@ -1878,7 +1878,6 @@ if __name__ == "__main__":
     threading.Thread(target=_audio_sync_loop, daemon=True).start()
     threading.Thread(target=_media_sync_loop, daemon=True).start()
     threading.Thread(target=_mouse_battery_sync_loop, daemon=True).start()
-    threading.Thread(target=_headset_battery_sync_loop, daemon=True).start()
     threading.Thread(target=_temp_sync_loop, daemon=True).start()
 
     ip = get_local_ip()

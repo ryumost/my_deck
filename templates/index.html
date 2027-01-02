@@ -1632,13 +1632,6 @@
           </div>
           <div class="bat-bar-bg"><div class="bat-bar-fill" id="mouseBatFill"></div></div>
         </div>
-        <div class="bat-item offline" id="headsetBatBadge" title="SteelSeries Arctis Nova 5X 배터리">
-          <div class="bat-item-header">
-            <span class="bat-item-name"><i data-lucide="headphones"></i> 노바 5X</span>
-            <span class="bat-item-val" id="headsetBatVal">--%</span>
-          </div>
-          <div class="bat-bar-bg"><div class="bat-bar-fill" id="headsetBatFill"></div></div>
-        </div>
         <!-- 이후 다른 기기 배터리는 이 아래에 .bat-item으로 추가 -->
       </div>
     </div>
@@ -2723,31 +2716,6 @@ function resizeCanvas() {
           } else {
             val.textContent = "--%";
             fill.style.width = "0%";
-          }
-        }
-
-        // 아크틱스 노바 5X 배터리 상태
-        if (d.headset_battery) {
-          const pct = d.headset_battery.percentage;
-          const online = Boolean(d.headset_battery.online);
-          const badge = document.getElementById("headsetBatBadge");
-          const fill = document.getElementById("headsetBatFill");
-          const val = document.getElementById("headsetBatVal");
-          badge.classList.remove("mid", "low", "offline");
-          if (!online) badge.classList.add("offline");
-          if (typeof pct === "number") {
-            const clamped = Math.max(0, Math.min(100, pct));
-            val.textContent = online ? `${clamped}%` : `${clamped}%`;
-            fill.style.width = `${clamped}%`;
-            if (clamped <= 20) badge.classList.add("low");
-            else if (clamped <= 50) badge.classList.add("mid");
-            badge.title = online
-              ? `SteelSeries Arctis Nova 5X (연결됨)`
-              : `SteelSeries Arctis Nova 5X (꺼짐 · 마지막 잔량 ${clamped}%)`;
-          } else {
-            val.textContent = "OFF";
-            fill.style.width = "0%";
-            badge.title = "SteelSeries Arctis Nova 5X (꺼짐 · 기록 없음)";
           }
         }
 
