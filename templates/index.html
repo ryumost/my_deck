@@ -128,123 +128,39 @@
       margin-left: 4px;
     }
 
-    /* 2) 날씨 카드 (조금 축소) */
+    /* 2) 날씨 카드 */
     .weather-card {
-      flex: 0.72;
+      flex: 0.9;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      padding: 12px 10px;
-      gap: 4px;
+      padding: 14px 12px;
+      gap: 5px;
     }
     .weather-top {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
     .weather-icon {
-      font-size: 34px;
+      font-size: 38px;
       line-height: 1;
     }
     .weather-temp {
-      font-size: 32px;
+      font-size: 36px;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
     }
     .weather-desc {
-      font-size: 13px;
+      font-size: 14px;
       color: #a1a1aa;
       font-weight: 600;
     }
     .weather-loc {
-      font-size: 11px;
+      font-size: 12px;
       color: #71717a;
       text-align: center;
-    }
-
-    /* 2.5) 기기 배터리 카드 (아래로 항목 추가하기 쉬운 세로 리스트 구조) */
-    .battery-card {
-      flex: 0.78;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      padding: 12px 14px;
-      gap: 8px;
-    }
-    .battery-card-title {
-      font-size: 11px;
-      font-weight: 700;
-      color: #71717a;
-      letter-spacing: 0.3px;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .battery-card-title svg {
-      width: 13px;
-      height: 13px;
-    }
-    .battery-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .bat-item {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      --bat-color: #4ade80;
-    }
-    .bat-item.mid { --bat-color: #fbbf24; }
-    .bat-item.low { --bat-color: #f87171; }
-    .bat-item-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      font-weight: 700;
-      color: #e4e4e7;
-      font-variant-numeric: tabular-nums;
-    }
-    .bat-item-name {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      min-width: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .bat-item-name svg {
-      width: 14px;
-      height: 14px;
-      color: var(--bat-color);
-      flex-shrink: 0;
-    }
-    .bat-item-val {
-      color: var(--bat-color);
-      font-weight: 800;
-    }
-    .bat-bar-bg {
-      width: 100%;
-      height: 6px;
-      background: #27272a;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .bat-bar-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: var(--bat-color);
-      transition: width 0.4s ease, background 0.3s ease;
-    }
-    .bat-item.low .bat-bar-bg {
-      box-shadow: 0 0 8px rgba(248, 113, 113, 0.35);
-    }
-    .bat-item.offline {
-      opacity: 0.65;
     }
 
     /* 3) 시스템 모니터 카드 (네트워크 추가) */
@@ -1618,24 +1534,6 @@
       <div class="weather-loc" id="weatherLoc">대구 북구 · 습도 --%</div>
     </div>
 
-    <!-- 기기 배터리 -->
-    <div class="card battery-card">
-      <div class="battery-card-title">
-        <i data-lucide="battery-charging"></i>
-        <span>배터리</span>
-      </div>
-      <div class="battery-list" id="batteryList">
-        <div class="bat-item" id="mouseBatBadge" title="로지텍 지슈라1 배터리 (G HUB)">
-          <div class="bat-item-header">
-            <span class="bat-item-name"><i data-lucide="mouse"></i> 지슈라1</span>
-            <span class="bat-item-val" id="mouseBatVal">--%</span>
-          </div>
-          <div class="bat-bar-bg"><div class="bat-bar-fill" id="mouseBatFill"></div></div>
-        </div>
-        <!-- 이후 다른 기기 배터리는 이 아래에 .bat-item으로 추가 -->
-      </div>
-    </div>
-
     <!-- 시스템 및 네트워크 모니터 -->
     <div class="card stats-card">
       <div class="stat-item">
@@ -2699,25 +2597,6 @@ function resizeCanvas() {
         }
         updateMicUI(d.mic_muted);
         updateSpkUI(d.speaker_muted);
-
-        // 지슈라1 배터리 상태
-        if (d.mouse_battery) {
-          const pct = d.mouse_battery.percentage;
-          const badge = document.getElementById("mouseBatBadge");
-          const fill = document.getElementById("mouseBatFill");
-          const val = document.getElementById("mouseBatVal");
-          badge.classList.remove("mid", "low");
-          if (typeof pct === "number") {
-            const clamped = Math.max(0, Math.min(100, pct));
-            val.textContent = `${clamped}%`;
-            fill.style.width = `${clamped}%`;
-            if (clamped <= 20) badge.classList.add("low");
-            else if (clamped <= 50) badge.classList.add("mid");
-          } else {
-            val.textContent = "--%";
-            fill.style.width = "0%";
-          }
-        }
 
         // PC 부품 온도 (사용량 카드에 통합 표시)
         if (d.temps) {
